@@ -2,8 +2,8 @@ CC := gcc
 CFLAGS := -std=c99 -Wall -Wextra
 TARGET := parky
 SOURCES := $(wildcard src/*.c)
-GTK_CFLAGS = $(shell pkg-config --cflags gtk+-2.0)
-GTK_LIBS = $(shell pkg-config --libs gtk+-2.0)
+GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
+GTK_LIBS = $(shell pkg-config --libs gtk+-3.0)
 TEST_TARGET := tests/test_suite
 TEST_SOURCES := tests/test_suite.c src/storage.c src/admin.c src/agent.c src/citoyen.c
 BENCH_TARGET := tests/benchmark

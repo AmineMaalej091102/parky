@@ -1,4 +1,5 @@
-- **Active Release:** v2.0.0 — complete.
-- **Portfolio README:** Updated badges, v1-to-v2 architecture table, binary persistence and dynamic memory documentation, and the I/O benchmark trade-off.
-- **CI/CD showcase:** Added Jenkins and SonarQube screenshots and documented Docker, headless checks, cppcheck Generic Issue import, and quality gate results.
-- **Preserved:** Existing UI screenshot gallery and Quick Start instructions; progress file is exactly four lines.
+- **Active Release:** v3.0.0 — Lot V3.1 complete (build environment modernization).
+- **Dockerfile:** Now ubuntu:22.04 with build-essential, pkg-config, libgtk-3-dev, cppcheck, python3; removed Glade 2.12.2 source build and legacy GTK+ 2 packages.
+- **Makefile:** GUI target builds against pkg-config gtk+-3.0 (-std=c99 -Wall -Wextra); make test and make bench remain fully headless with no GTK dependency.
+- **CI/CD (Jenkinsfile):** Unchanged — docker build, strict-warning compile, headless test/bench, cppcheck + SonarQube quality gate all work with the new image.
+- **Next:** v3.0.0 UI migration steps and README refresh for the Ubuntu 22.04 + GTK+ 3 baseline.
