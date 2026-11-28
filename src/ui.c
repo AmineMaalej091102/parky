@@ -98,6 +98,69 @@ typedef struct {
 } UiState;
 
 static GtkWidget *main_window = NULL;
+static int cssWidgetCounter = 0;
+
+/* Parky light theme, applied through one embedded GTK+ 3 stylesheet:
+   slate window background, navy header, white cards, and the
+   password-strength bar levels. */
+static void load_parky_css(void)
+{
+    const char *css =
+        "#parky-window, #parky-window notebook, "
+        "#parky-window notebook > stack, #parky-window paned "
+        "{ background-color: #C5D3E6; }\n"
+        "#parky-header { background-color: #1B2A4A; }\n"
+        "#parky-slate { background-color: #C5D3E6; }\n"
+        "#parky-card { background-color: #FFFFFF; }\n"
+        "#parky-window entry { background-color: #FFFFFF; "
+        "color: #1B2A4A; }\n"
+        "#parky-window treeview { background-color: #FFFFFF; "
+        "color: #1B2A4A; }\n"
+        "#parky-window textview text { background-color: #FFFFFF; "
+        "color: #1B2A4A; }\n"
+        "#strength-bar trough { background-color: #E2E8F0; }\n"
+        "#strength-bar progress { background-color: #EF4444; }\n"
+        "#strength-bar.medium progress { background-color: #F59E0B; }\n"
+        "#strength-bar.strong progress { background-color: #10B981; }\n";
+    GtkCssProvider *provider = gtk_css_provider_new();
+
+    gtk_css_provider_load_from_data(provider, css, -1, NULL);
+    gtk_style_context_add_provider_for_screen(
+        gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+}
+
+/* Attach per-widget colors (buttons, KPI pills) through a small
+   GtkCssProvider keyed on a unique widget name. */
+static void style_button_colors(GtkWidget *widget, const char *bgHex,
+                                const char *hoverHex, const char *fgHex)
+{
+    char name[32];
+    char css[512];
+
+    snprintf(name, sizeof(name), "parky-styled-%d", ++cssWidgetCounter);
+    gtk_widget_set_name(widget, name);
+    snprintf(css, sizeof(css),
+             "#%s { background-color: %s; background-image: none; "
+             "color: %s; text-shadow: none; }\n"
+             "#%s:hover { background-color: %s; background-image: none; "
+             "color: %s; }\n"
+             "#%s:active { background-color: %s; background-image: none; "
+             "color: %s; }",
+             name, bgHex, fgHex,
+             name, hoverHex, fgHex,
+             name, hoverHex, fgHex);
+    {
+        GtkCssProvider *provider = gtk_css_provider_new();
+        gtk_css_provider_load_from_data(provider, css, -1, NULL);
+        gtk_style_context_add_provider(
+            gtk_widget_get_style_context(widget),
+            GTK_STYLE_PROVIDER(provider),
+            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        g_object_unref(provider);
+    }
+}
 
 static void set_status(UiState *state, const char *message);
 static void set_page(UiState *state, int page);
@@ -110,7 +173,6 @@ static void start_citizen_realtime_timer(UiState *state);
 static void stop_citizen_realtime_timer(UiState *state);
 static int  password_strength(const char *pw);
 static GdkPixbuf *make_parky_logo(void);
-static void set_entry_placeholder(GtkWidget *entry, const char *text);
 
 static gint show_dialog(GtkWindow *parent, GtkMessageType type,
                         const char *title, const char *msg)
@@ -207,7 +269,7 @@ static void sign_out_clicked(GtkWidget *widget, gpointer user_data)
 
 static GtkWidget *make_labeled_entry(const char *label, GtkWidget **entry)
 {
-    GtkWidget *box = gtk_hbox_new(FALSE, 8);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *text = gtk_entry_new();
     gtk_widget_set_size_request(text, -1, 32);
     gtk_box_pack_start(GTK_BOX(box), gtk_label_new(label),
@@ -220,8 +282,8 @@ static GtkWidget *make_labeled_entry(const char *label, GtkWidget **entry)
 static GtkWidget *account_entry_row(const char *iconStock,
                                     GtkWidget **entry)
 {
-    GtkWidget *box = gtk_hbox_new(FALSE, 8);
-    GtkWidget *icon = gtk_image_new_from_stock(
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *icon = gtk_image_new_from_icon_name(
         iconStock, GTK_ICON_SIZE_BUTTON);
     GtkWidget *text = gtk_entry_new();
     gtk_widget_set_size_request(icon, 20, 20);
@@ -244,15 +306,15 @@ static GtkWidget *make_auth_row(const char *iconStock,
     gtk_widget_set_size_request(text, 320, 38);
     if (sizeGroup != NULL)
         gtk_size_group_add_widget(sizeGroup, text);
-    set_entry_placeholder(text, placeholder);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(text), placeholder);
     return row;
 }
 
 static GtkWidget *make_stock_button(const char *label, const char *stock)
 {
     GtkWidget *button = gtk_button_new();
-    GtkWidget *content = gtk_hbox_new(FALSE, 6);
-    GtkWidget *icon = gtk_image_new_from_stock(
+    GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    GtkWidget *icon = gtk_image_new_from_icon_name(
         stock, GTK_ICON_SIZE_BUTTON);
     gtk_box_pack_start(GTK_BOX(content), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(content), gtk_label_new(label),
@@ -265,7 +327,7 @@ static GtkWidget *make_icon_button(const char *stock,
                                    const char *tooltip)
 {
     GtkWidget *button = gtk_button_new();
-    GtkWidget *icon = gtk_image_new_from_stock(
+    GtkWidget *icon = gtk_image_new_from_icon_name(
         stock, GTK_ICON_SIZE_BUTTON);
     gtk_container_add(GTK_CONTAINER(button), icon);
     gtk_widget_set_size_request(button, 34, 34);
@@ -283,91 +345,6 @@ static GdkPixbuf *load_parky_logo(void)
     return logo;
 }
 
-static void entry_placeholder_focus(GtkWidget *entry,
-                                    GdkEventFocus *event,
-                                    gpointer user_data)
-{
-    const char *placeholder = (const char *)user_data;
-    GdkColor normal;
-    (void)event;
-    if (gtk_entry_get_text(GTK_ENTRY(entry)) &&
-        strcmp(gtk_entry_get_text(GTK_ENTRY(entry)), placeholder) == 0)
-        gtk_entry_set_text(GTK_ENTRY(entry), "");
-    gdk_color_parse("#1B2A4A", &normal);
-    gtk_widget_modify_text(entry, GTK_STATE_NORMAL, &normal);
-    if (strcmp(placeholder, "Password") == 0)
-        gtk_entry_set_visibility(GTK_ENTRY(entry), TRUE);
-}
-
-static void entry_placeholder_blur(GtkWidget *entry,
-                                   GdkEventFocus *event,
-                                   gpointer user_data)
-{
-    const char *placeholder = (const char *)user_data;
-    GdkColor gray;
-    gdk_color_parse("#8A94A6", &gray);
-    (void)event;
-    if (gtk_entry_get_text(GTK_ENTRY(entry))[0] == '\0') {
-        gtk_entry_set_text(GTK_ENTRY(entry), placeholder);
-        gtk_widget_modify_text(entry, GTK_STATE_NORMAL, &gray);
-        if (strcmp(placeholder, "Password") == 0)
-            gtk_entry_set_visibility(GTK_ENTRY(entry), TRUE);
-    } else {
-        GdkColor normal;
-        gdk_color_parse("#1B2A4A", &normal);
-        gtk_widget_modify_text(entry, GTK_STATE_NORMAL, &normal);
-    }
-}
-
-static void placeholder_changed(GtkWidget *entry, gpointer user_data)
-{
-    const char *placeholder = (const char *)user_data;
-    const char *value = gtk_entry_get_text(GTK_ENTRY(entry));
-    GdkColor normal;
-
-    if (strcmp(value, placeholder) == 0)
-        return;
-    gdk_color_parse("#1B2A4A", &normal);
-    gtk_widget_modify_text(entry, GTK_STATE_NORMAL, &normal);
-    if (strcmp(placeholder, "Password") == 0)
-        gtk_entry_set_visibility(GTK_ENTRY(entry), FALSE);
-}
-
-static void set_entry_placeholder(GtkWidget *entry, const char *text)
-{
-    gtk_entry_set_text(GTK_ENTRY(entry), text);
-    {
-        GdkColor gray;
-        gdk_color_parse("#8A94A6", &gray);
-        gtk_widget_modify_text(entry, GTK_STATE_NORMAL, &gray);
-    }
-    g_object_set_data_full(G_OBJECT(entry), "parky-placeholder",
-                           g_strdup(text), g_free);
-    g_signal_connect(entry, "focus-in-event",
-                     G_CALLBACK(entry_placeholder_focus),
-                     g_object_get_data(G_OBJECT(entry),
-                                       "parky-placeholder"));
-    g_signal_connect(entry, "focus-out-event",
-                     G_CALLBACK(entry_placeholder_blur),
-                     g_object_get_data(G_OBJECT(entry),
-                                       "parky-placeholder"));
-    g_signal_connect(entry, "changed",
-                     G_CALLBACK(placeholder_changed),
-                     g_object_get_data(G_OBJECT(entry),
-                                       "parky-placeholder"));
-}
-
-static const char *entry_placeholder_value(GtkWidget *entry)
-{
-    const char *value = gtk_entry_get_text(GTK_ENTRY(entry));
-    const char *placeholder =
-        (const char *)g_object_get_data(G_OBJECT(entry),
-                                        "parky-placeholder");
-    if (placeholder != NULL && strcmp(value, placeholder) == 0)
-        return "";
-    return value;
-}
-
 static GtkWidget *rounded_card(int width)
 {
     GtkWidget *card = gtk_frame_new(NULL);
@@ -382,42 +359,14 @@ static GtkWidget *compact_auth_button(const char *label,
                                       const char *accentHex)
 {
     GtkWidget *button = make_stock_button(label, stock);
-    GdkColor accent;
-    GdkColor white;
-    gdk_color_parse(accentHex, &accent);
-    gdk_color_parse("#FFFFFF", &white);
-    gtk_widget_modify_bg(button, GTK_STATE_NORMAL, &accent);
-    gtk_widget_modify_bg(button, GTK_STATE_PRELIGHT, &accent);
-    gtk_widget_modify_bg(button, GTK_STATE_ACTIVE, &accent);
-    gtk_widget_modify_fg(button, GTK_STATE_NORMAL, &white);
-    gtk_widget_modify_fg(button, GTK_STATE_PRELIGHT, &white);
-    gtk_widget_modify_fg(button, GTK_STATE_ACTIVE, &white);
-    {
-        GtkWidget *content = gtk_bin_get_child(GTK_BIN(button));
-        if (GTK_IS_CONTAINER(content)) {
-            GList *children =
-                gtk_container_get_children(GTK_CONTAINER(content));
-            GList *child;
-            for (child = children; child != NULL; child = child->next) {
-                if (GTK_IS_LABEL(child->data)) {
-                    gtk_widget_modify_fg(GTK_WIDGET(child->data),
-                                         GTK_STATE_NORMAL, &white);
-                    gtk_widget_modify_fg(GTK_WIDGET(child->data),
-                                         GTK_STATE_PRELIGHT, &white);
-                    gtk_widget_modify_fg(GTK_WIDGET(child->data),
-                                         GTK_STATE_ACTIVE, &white);
-                }
-            }
-            g_list_free(children);
-        }
-    }
+    style_button_colors(button, accentHex, accentHex, "#FFFFFF");
     gtk_widget_set_size_request(button, 180, 38);
     return button;
 }
 
 static GtkWidget *make_auth_hero(void)
 {
-    GtkWidget *hero = gtk_vbox_new(FALSE, 6);
+    GtkWidget *hero = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     GdkPixbuf *logo = load_parky_logo();
     GtkWidget *logoImage;
     GtkWidget *line1 = gtk_label_new(
@@ -429,8 +378,10 @@ static GtkWidget *make_auth_hero(void)
     logo = gdk_pixbuf_scale_simple(logo, 64, 64,
                                    GDK_INTERP_BILINEAR);
     logoImage = gtk_image_new_from_pixbuf(logo);
-    gtk_misc_set_alignment(GTK_MISC(line1), 0.5, 0.5);
-    gtk_misc_set_alignment(GTK_MISC(line2), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(line1), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(line1), 0.5);
+    gtk_label_set_xalign(GTK_LABEL(line2), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(line2), 0.5);
     gtk_label_set_line_wrap(GTK_LABEL(line1), TRUE);
     gtk_label_set_line_wrap(GTK_LABEL(line2), TRUE);
     gtk_label_set_justify(GTK_LABEL(line1), GTK_JUSTIFY_CENTER);
@@ -440,14 +391,16 @@ static GtkWidget *make_auth_hero(void)
     gtk_box_pack_start(GTK_BOX(hero), logoImage, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hero), line1, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hero), line2, FALSE, FALSE, 0);
+    gtk_widget_set_halign(hero, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(hero, GTK_ALIGN_CENTER);
     g_object_unref(logo);
     return hero;
 }
 
 static GtkWidget *make_stock_tab(const char *label, const char *stock)
 {
-    GtkWidget *tab = gtk_hbox_new(FALSE, 4);
-    GtkWidget *icon = gtk_image_new_from_stock(
+    GtkWidget *tab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    GtkWidget *icon = gtk_image_new_from_icon_name(
         stock, GTK_ICON_SIZE_MENU);
     gtk_box_pack_start(GTK_BOX(tab), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tab), gtk_label_new(label),
@@ -512,34 +465,6 @@ static GdkPixbuf *make_default_avatar(const char *initials)
     return pixbuf;
 }
 
-static void apply_light_theme(GtkWidget *widget)
-{
-    GList *children;
-    GtkWidget *child;
-    GdkColor background;
-    GdkColor white;
-
-    if (!GTK_IS_WIDGET(widget))
-        return;
-    if (GTK_IS_EVENT_BOX(widget) || GTK_IS_BUTTON(widget))
-        return;
-    gdk_color_parse("#C5D3E6", &background);
-    gdk_color_parse("#FFFFFF", &white);
-    gtk_widget_modify_bg(widget, GTK_STATE_NORMAL, &background);
-    if (GTK_IS_ENTRY(widget) || GTK_IS_TEXT_VIEW(widget) ||
-        GTK_IS_TREE_VIEW(widget)) {
-        gtk_widget_modify_base(widget, GTK_STATE_NORMAL, &white);
-    }
-    if (GTK_IS_CONTAINER(widget)) {
-        children = gtk_container_get_children(GTK_CONTAINER(widget));
-        while (children != NULL) {
-            child = GTK_WIDGET(children->data);
-            apply_light_theme(child);
-            children = g_list_delete_link(children, children);
-        }
-    }
-}
-
 static void load_profile_image(UiState *state)
 {
     int i;
@@ -584,7 +509,7 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
     gchar *selected;
     FILE *source;
     FILE *destination;
-    char target[256];
+    char target[128];
     char buffer[4096];
     size_t count;
     int i;
@@ -594,8 +519,8 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
         "Choose Profile Photo",
         NULL,
         GTK_FILE_CHOOSER_ACTION_OPEN,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
-        GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT,
+        "Cancel", GTK_RESPONSE_CANCEL,
+        "Open", GTK_RESPONSE_ACCEPT,
         NULL);
     gtk_window_set_transient_for(GTK_WINDOW(dialog),
                                  GTK_WINDOW(main_window));
@@ -649,42 +574,35 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
 static void style_button(GtkWidget *button, const char *background,
                          const char *foreground)
 {
-    GdkColor bg;
-    GdkColor fg;
-    if (gdk_color_parse(background, &bg))
-        gtk_widget_modify_bg(button, GTK_STATE_NORMAL, &bg);
-    if (gdk_color_parse(foreground, &fg))
-        gtk_widget_modify_fg(button, GTK_STATE_NORMAL, &fg);
+    style_button_colors(button, background, background, foreground);
 }
 
 static GtkWidget *make_dashboard_header(UiState *state, const char *role)
 {
     GtkWidget *event = gtk_event_box_new();
-    GtkWidget *header = gtk_hbox_new(FALSE, 8);
-    GtkWidget *brand = gtk_hbox_new(FALSE, 8);
+    GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *spacer = gtk_label_new("");
-    GtkWidget *profile = gtk_hbox_new(FALSE, 6);
+    GtkWidget *profile = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     GdkPixbuf *logoPixbuf = load_parky_logo();
     GtkWidget *brandTitle = gtk_label_new(NULL);
-    GtkWidget *brandText = gtk_vbox_new(FALSE, 0);
+    GtkWidget *brandText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *avatar;
     GtkWidget *identity = gtk_label_new("User");
     GtkWidget *badge = gtk_label_new(role);
-    GtkWidget *signOut = make_icon_button(GTK_STOCK_QUIT, "Sign Out");
+    GtkWidget *signOut = make_icon_button("application-exit", "Sign Out");
     const char *name = "Guest";
     char identityText[128];
-    char badgeMarkup[128];
-    char identityMarkup[128];
+    char badgeMarkup[192];
+    char identityMarkup[192];
     const char *badgeColor;
     int i;
     int loadedAvatar = 0;
-    GdkColor navy;
     if (logoPixbuf == NULL)
         logoPixbuf = make_parky_logo();
     avatar = gtk_image_new_from_pixbuf(logoPixbuf);
     gtk_widget_set_size_request(avatar, 36, 36);
-    gdk_color_parse("#1B2A4A", &navy);
-    gtk_widget_modify_bg(event, GTK_STATE_NORMAL, &navy);
+    gtk_widget_set_name(event, "parky-header");
     gtk_container_set_border_width(GTK_CONTAINER(header), 8);
     gtk_widget_set_size_request(avatar, 36, 36);
 
@@ -778,7 +696,7 @@ static void set_status(UiState *state, const char *message)
 static void refresh_dashboard_identity(UiState *state)
 {
     char identityText[128];
-    char identityMarkup[128];
+    char identityMarkup[192];
     const char *name = "Guest";
     int i;
     for (i = 0; i < state->data->userCount; ++i) {
@@ -841,7 +759,6 @@ static GtkWidget *make_tree_view_markup(const char *frameTitle,
     }
     gtk_container_set_border_width(GTK_CONTAINER(frame), 6);
     gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
-    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(tree), TRUE);
     *store = gtk_list_store_newv(columnCount, types);
     gtk_tree_view_set_model(GTK_TREE_VIEW(tree), GTK_TREE_MODEL(*store));
     g_object_unref(*store);
@@ -1225,46 +1142,14 @@ static int sanitize_storage_text(char *dst, size_t size, const char *src)
 
 static void clear_entry_to_placeholder(GtkWidget *entry)
 {
-    const char *placeholder = (const char *)g_object_get_data(
-        G_OBJECT(entry), "parky-placeholder");
+    /* Native placeholders render automatically once the text is empty. */
     gtk_entry_set_text(GTK_ENTRY(entry), "");
-    if (placeholder != NULL)
-        entry_placeholder_blur(entry, NULL, (gpointer)placeholder);
-}
-
-static void apply_fg_recursive(GtkWidget *widget, const GdkColor *fg)
-{
-    if (GTK_IS_LABEL(widget)) {
-        gtk_widget_modify_fg(widget, GTK_STATE_NORMAL, fg);
-        gtk_widget_modify_fg(widget, GTK_STATE_PRELIGHT, fg);
-        gtk_widget_modify_fg(widget, GTK_STATE_ACTIVE, fg);
-        return;
-    }
-    if (GTK_IS_CONTAINER(widget)) {
-        GList *children = gtk_container_get_children(GTK_CONTAINER(widget));
-        GList *item;
-        for (item = children; item != NULL; item = item->next)
-            apply_fg_recursive(GTK_WIDGET(item->data), fg);
-        g_list_free(children);
-    }
 }
 
 static void style_action_button(GtkWidget *button, const char *bgHex,
                                 const char *prelightHex, const char *fgHex)
 {
-    GdkColor bg, prelight, fg;
-    if (gdk_color_parse(bgHex, &bg)) {
-        gtk_widget_modify_bg(button, GTK_STATE_NORMAL, &bg);
-        gtk_widget_modify_bg(button, GTK_STATE_ACTIVE, &bg);
-    }
-    if (gdk_color_parse(prelightHex, &prelight))
-        gtk_widget_modify_bg(button, GTK_STATE_PRELIGHT, &prelight);
-    if (gdk_color_parse(fgHex, &fg)) {
-        gtk_widget_modify_fg(button, GTK_STATE_NORMAL, &fg);
-        gtk_widget_modify_fg(button, GTK_STATE_PRELIGHT, &fg);
-        gtk_widget_modify_fg(button, GTK_STATE_ACTIVE, &fg);
-        apply_fg_recursive(button, &fg);
-    }
+    style_button_colors(button, bgHex, prelightHex, fgHex);
 }
 
 static GtkWidget *make_agent_button(const char *labelText, const char *stock,
@@ -1272,9 +1157,8 @@ static GtkWidget *make_agent_button(const char *labelText, const char *stock,
                                     const char *fgHex, int width, int height)
 {
     GtkWidget *button = gtk_button_new();
-    GtkWidget *align = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-    GtkWidget *content = gtk_hbox_new(FALSE, 8);
-    GtkWidget *icon = gtk_image_new_from_stock(stock, GTK_ICON_SIZE_BUTTON);
+    GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *icon = gtk_image_new_from_icon_name(stock, GTK_ICON_SIZE_BUTTON);
     GtkWidget *label = gtk_label_new(NULL);
     gchar *escaped = g_markup_escape_text(labelText, -1);
     char markup[160];
@@ -1284,8 +1168,9 @@ static GtkWidget *make_agent_button(const char *labelText, const char *stock,
     gtk_label_set_markup(GTK_LABEL(label), markup);
     gtk_box_pack_start(GTK_BOX(content), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(content), label, FALSE, FALSE, 0);
-    gtk_container_add(GTK_CONTAINER(align), content);
-    gtk_container_add(GTK_CONTAINER(button), align);
+    gtk_widget_set_halign(content, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(content, GTK_ALIGN_CENTER);
+    gtk_container_add(GTK_CONTAINER(button), content);
     gtk_widget_set_size_request(button, width, height);
     style_action_button(button, bgHex, prelightHex, fgHex);
     return button;
@@ -1295,20 +1180,17 @@ static GtkWidget *agent_entry_row(const char *iconStock,
                                   const char *placeholder,
                                   GtkWidget **entry)
 {
-    GtkWidget *box = gtk_hbox_new(FALSE, 8);
-    GtkWidget *icon = gtk_image_new_from_stock(
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *icon = gtk_image_new_from_icon_name(
         iconStock, GTK_ICON_SIZE_BUTTON);
     GtkWidget *text = gtk_entry_new();
-    GdkColor white;
 
-    gdk_color_parse("#FFFFFF", &white);
     gtk_widget_set_size_request(icon, 20, 20);
     gtk_widget_set_size_request(text, -1, 34);
-    gtk_widget_modify_base(text, GTK_STATE_NORMAL, &white);
     gtk_entry_set_alignment(GTK_ENTRY(text), 0.0);
     gtk_box_pack_start(GTK_BOX(box), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), text, TRUE, TRUE, 0);
-    set_entry_placeholder(text, placeholder);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(text), placeholder);
     *entry = text;
     return box;
 }
@@ -1317,13 +1199,11 @@ static GtkWidget *make_white_card(int width, GtkWidget *child)
 {
     GtkWidget *frame = gtk_frame_new(NULL);
     GtkWidget *event = gtk_event_box_new();
-    GdkColor white;
 
-    gdk_color_parse("#FFFFFF", &white);
     gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
     if (width > 0)
         gtk_widget_set_size_request(frame, width, -1);
-    gtk_widget_modify_bg(event, GTK_STATE_NORMAL, &white);
+    gtk_widget_set_name(event, "parky-card");
     gtk_container_add(GTK_CONTAINER(event), child);
     gtk_container_add(GTK_CONTAINER(frame), event);
     return frame;
@@ -1332,13 +1212,15 @@ static GtkWidget *make_white_card(int width, GtkWidget *child)
 static GtkWidget *make_spot_counter_tile(const char *caption,
                                          GtkWidget **valueLabel)
 {
-    GtkWidget *box = gtk_vbox_new(FALSE, 2);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     GtkWidget *val = gtk_label_new(NULL);
     GtkWidget *cap = gtk_label_new(NULL);
     char capMarkup[128];
 
-    gtk_misc_set_alignment(GTK_MISC(val), 0.5, 0.5);
-    gtk_misc_set_alignment(GTK_MISC(cap), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(val), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(val), 0.5);
+    gtk_label_set_xalign(GTK_LABEL(cap), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(cap), 0.5);
     snprintf(capMarkup, sizeof(capMarkup),
              "<span foreground='#475569' size='small' weight='bold'>%s</span>",
              caption);
@@ -1695,9 +1577,9 @@ static void refresh_citizen_review_combo(UiState *state)
     gtk_list_store_clear(GTK_LIST_STORE(
         gtk_combo_box_get_model(combo)));
 
-    gtk_combo_box_append_text(GTK_COMBO_BOX(combo), "Select a parking...");
+    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), "Select a parking...");
     for (i = 0; i < state->data->parkingCount; ++i)
-        gtk_combo_box_append_text(GTK_COMBO_BOX(combo),
+        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo),
                                   state->data->parkings[i].name);
 
     /* Restore previous selection */
@@ -1733,8 +1615,8 @@ static void refresh_citizen_parkings(UiState *state)
         return;
 
     /* Read filter values — treat placeholder text as empty string */
-    nameFilter = entry_placeholder_value(state->citizenName);
-    addrFilter = entry_placeholder_value(state->citizenAddress);
+    nameFilter = gtk_entry_get_text(GTK_ENTRY(state->citizenName));
+    addrFilter = gtk_entry_get_text(GTK_ENTRY(state->citizenAddress));
     onlyAvail  = gtk_toggle_button_get_active(
                      GTK_TOGGLE_BUTTON(state->citizenAvailable));
 
@@ -1930,9 +1812,7 @@ static void create_account_clicked(GtkWidget *widget, gpointer user_data)
     int i;
     (void)widget;
 
-    if (username[0] == '\0' || strcmp(username, "Username") == 0 ||
-        email[0] == '\0' || strcmp(email, "Email") == 0 ||
-        password[0] == '\0' || strcmp(password, "Password") == 0) {
+    if (username[0] == '\0' || email[0] == '\0' || password[0] == '\0') {
         show_message(state, GTK_MESSAGE_ERROR, "Missing sign-up fields",
                      "Please enter a username, email and password.");
         return;
@@ -2188,9 +2068,9 @@ static void add_service_clicked(GtkWidget *widget, gpointer user_data)
 {
     UiState *state = (UiState *)user_data;
     Service service;
-    const char *rawName = entry_placeholder_value(state->agentServiceName);
-    const char *rawDesc = entry_placeholder_value(state->agentServiceDescription);
-    const char *priceText = entry_placeholder_value(state->agentServicePrice);
+    const char *rawName = gtk_entry_get_text(GTK_ENTRY(state->agentServiceName));
+    const char *rawDesc = gtk_entry_get_text(GTK_ENTRY(state->agentServiceDescription));
+    const char *priceText = gtk_entry_get_text(GTK_ENTRY(state->agentServicePrice));
     double price = atof(priceText);
     (void)widget;
 
@@ -2225,9 +2105,9 @@ static void edit_service_clicked(GtkWidget *widget, gpointer user_data)
     UiState *state = (UiState *)user_data;
     int serviceId = tree_selected_first_id(state, state->agentServices);
     Service service;
-    const char *rawName = entry_placeholder_value(state->agentServiceName);
-    const char *rawDesc = entry_placeholder_value(state->agentServiceDescription);
-    const char *priceText = entry_placeholder_value(state->agentServicePrice);
+    const char *rawName = gtk_entry_get_text(GTK_ENTRY(state->agentServiceName));
+    const char *rawDesc = gtk_entry_get_text(GTK_ENTRY(state->agentServiceDescription));
+    const char *priceText = gtk_entry_get_text(GTK_ENTRY(state->agentServicePrice));
     double price = atof(priceText);
     int i;
     (void)widget;
@@ -2328,7 +2208,7 @@ static void send_agent_complaint_clicked(GtkWidget *widget,
 {
     UiState *state = (UiState *)user_data;
     const char *rawSubject =
-        entry_placeholder_value(state->agentComplaintSubject);
+        gtk_entry_get_text(GTK_ENTRY(state->agentComplaintSubject));
     GtkTextBuffer *buffer = gtk_text_view_get_buffer(
         GTK_TEXT_VIEW(state->agentComplaintText));
     GtkTextIter start, end;
@@ -2488,7 +2368,7 @@ static void reserve_clicked(GtkWidget *widget, gpointer user_data)
 {
     UiState *state = (UiState *)user_data;
     int parkingId = atoi(gtk_entry_get_text(GTK_ENTRY(state->citizenParking)));
-    int spot = atoi(entry_placeholder_value(state->citizenSpot));
+    int spot = atoi(gtk_entry_get_text(GTK_ENTRY(state->citizenSpot)));
     int serviceIdx;
     int serviceId = 0;
     int i;
@@ -2637,7 +2517,7 @@ static void complaint_clicked(GtkWidget *widget, gpointer user_data)
 {
     UiState *state = (UiState *)user_data;
     const char *subject =
-        entry_placeholder_value(state->complaintSubject);
+        gtk_entry_get_text(GTK_ENTRY(state->complaintSubject));
     GtkTextBuffer *buffer = gtk_text_view_get_buffer(
         GTK_TEXT_VIEW(state->complaintText));
     GtkTextIter start, end;
@@ -2703,17 +2583,10 @@ static void signup_password_changed(GtkWidget *widget, gpointer user_data)
     UiState *state = (UiState *)user_data;
     const char *pw  = gtk_entry_get_text(GTK_ENTRY(widget));
     int strength    = password_strength(pw);
-    GdkColor bar_bg;
+    GtkStyleContext *barContext;
     gdouble  fraction;
+    const char *cls;
     const char *markup;
-
-    /* Skip update when the entry still shows the placeholder text */
-    {
-        const char *placeholder = (const char *)g_object_get_data(
-            G_OBJECT(widget), "parky-placeholder");
-        if (placeholder != NULL && strcmp(pw, placeholder) == 0)
-            return;
-    }
 
     if (state->signupStrengthBar == NULL ||
         state->signupStrengthLabel == NULL)
@@ -2721,20 +2594,20 @@ static void signup_password_changed(GtkWidget *widget, gpointer user_data)
 
     switch (strength) {
     case 2: /* Strong */
-        gdk_color_parse("#10B981", &bar_bg);
+        cls      = "strong";
         fraction = 1.0;
         markup   = "<span foreground='#10B981' size='small' weight='bold'>"
                    "Strong password</span>";
         break;
     case 1: /* Medium */
-        gdk_color_parse("#F59E0B", &bar_bg);
+        cls      = "medium";
         fraction = 0.68;
         markup   = "<span foreground='#F59E0B' size='small' weight='bold'>"
                    "Medium \342\200\224 add a special symbol for extra strength"
                    "</span>";
         break;
     default: /* Weak */
-        gdk_color_parse("#EF4444", &bar_bg);
+        cls      = "weak";
         fraction = (pw[0] == '\0') ? 0.0 : 0.30;
         markup   = "<span foreground='#EF4444' size='small' weight='bold'>"
                    "Weak \342\200\224 min 8 chars, upper, lower &amp; digit"
@@ -2744,51 +2617,50 @@ static void signup_password_changed(GtkWidget *widget, gpointer user_data)
 
     gtk_progress_bar_set_fraction(
         GTK_PROGRESS_BAR(state->signupStrengthBar), fraction);
-    gtk_widget_modify_bg(state->signupStrengthBar,
-                         GTK_STATE_PRELIGHT, &bar_bg);
+    barContext = gtk_widget_get_style_context(state->signupStrengthBar);
+    gtk_style_context_remove_class(barContext, "weak");
+    gtk_style_context_remove_class(barContext, "medium");
+    gtk_style_context_remove_class(barContext, "strong");
+    gtk_style_context_add_class(barContext, cls);
     gtk_label_set_markup(GTK_LABEL(state->signupStrengthLabel), markup);
 }
 
 static GtkWidget *signup_view(UiState *state)
 {
-    GtkWidget *root = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *card = rounded_card(520);
-    GtkWidget *box = gtk_vbox_new(FALSE, 12);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     GtkWidget *title = gtk_label_new(NULL);
     GtkWidget *createButton = compact_auth_button(
-        "Create Account", GTK_STOCK_APPLY, "#10B981");
+        "Create Account", "object-select", "#287A4D");
     GtkWidget *backLink = gtk_link_button_new_with_label(
         "", "Already have an account? Sign In");
     GtkSizeGroup *authFields = gtk_size_group_new(
         GTK_SIZE_GROUP_HORIZONTAL);
 
-    GtkWidget *heroAlignment =
-        gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
     gtk_container_set_border_width(GTK_CONTAINER(box), 32);
     gtk_box_set_spacing(GTK_BOX(box), 14);
     gtk_widget_set_size_request(card, 520, -1);
     gtk_widget_set_size_request(createButton, 180, 40);
     gtk_label_set_markup(GTK_LABEL(title),
         "<span size='x-large' weight='bold'>Create your PARKY account</span>");
-    gtk_container_add(GTK_CONTAINER(heroAlignment),
-                      make_auth_hero());
-    gtk_box_pack_start(GTK_BOX(box), heroAlignment,
+    gtk_box_pack_start(GTK_BOX(box), make_auth_hero(),
                        FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(box), title, FALSE, FALSE, 8);
     gtk_box_pack_start(GTK_BOX(box),
-                       make_auth_row(GTK_STOCK_ORIENTATION_PORTRAIT,
+                       make_auth_row("avatar-default",
                                      "Username",
                                      &state->signupUsername,
                                      authFields),
                        FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box),
-                       make_auth_row(GTK_STOCK_NETWORK,
+                       make_auth_row("network-workgroup",
                                      "Email",
                                      &state->signupEmail,
                                      authFields),
                        FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box),
-                       make_auth_row(GTK_STOCK_DIALOG_AUTHENTICATION,
+                       make_auth_row("dialog-password",
                                      "Password",
                                      &state->signupPassword,
                                      authFields),
@@ -2796,47 +2668,43 @@ static GtkWidget *signup_view(UiState *state)
     gtk_widget_set_size_request(state->signupUsername, 320, 38);
     gtk_widget_set_size_request(state->signupEmail, 320, 38);
     gtk_widget_set_size_request(state->signupPassword, 320, 38);
-    gtk_entry_set_visibility(GTK_ENTRY(state->signupPassword), TRUE);
+    gtk_entry_set_visibility(GTK_ENTRY(state->signupPassword), FALSE);
     /* ---- Strength meter (bar + label) ---- */
     {
-        GtkWidget *meterBox = gtk_vbox_new(FALSE, 2);
+        GtkWidget *meterBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
         GtkWidget *bar      = gtk_progress_bar_new();
         GtkWidget *lbl      = gtk_label_new(NULL);
-        GdkColor   weakBg;
 
         gtk_widget_set_size_request(bar, 320, 8);
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(bar), 0.0);
-        gdk_color_parse("#EF4444", &weakBg);
-        gtk_widget_modify_bg(bar, GTK_STATE_PRELIGHT, &weakBg);
+        gtk_widget_set_name(bar, "strength-bar");
+        gtk_style_context_add_class(
+            gtk_widget_get_style_context(bar), "weak");
 
         gtk_label_set_markup(GTK_LABEL(lbl),
             "<span foreground='#8A94A6' size='small'>"
             "Enter a password to see its strength</span>");
-        gtk_misc_set_alignment(GTK_MISC(lbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(lbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(lbl), 0.5);
 
         gtk_box_pack_start(GTK_BOX(meterBox), bar, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(meterBox), lbl, FALSE, FALSE, 0);
-
-        {
-            GtkWidget *meterAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-            gtk_container_add(GTK_CONTAINER(meterAlign), meterBox);
-            gtk_box_pack_start(GTK_BOX(box), meterAlign, FALSE, FALSE, 0);
-        }
+        gtk_widget_set_halign(meterBox, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(box), meterBox, FALSE, FALSE, 0);
 
         state->signupStrengthBar   = bar;
         state->signupStrengthLabel = lbl;
     }
-    style_button(createButton, "#287A4D", "#FFFFFF");
     {
-        GtkWidget *createAlignment =
-            gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-        gtk_container_add(GTK_CONTAINER(createAlignment), createButton);
-        gtk_box_pack_start(GTK_BOX(box), createAlignment,
+        gtk_widget_set_halign(createButton, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(box), createButton,
                            FALSE, FALSE, 8);
     }
     gtk_box_pack_start(GTK_BOX(box), backLink, FALSE, FALSE, 4);
     gtk_container_add(GTK_CONTAINER(card), box);
-    gtk_container_add(GTK_CONTAINER(root), card);
+    gtk_widget_set_halign(card, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(card, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(root), card, TRUE, TRUE, 0);
 
     g_signal_connect(createButton, "clicked",
                      G_CALLBACK(create_account_clicked), state);
@@ -2856,40 +2724,32 @@ static GtkWidget *signup_view(UiState *state)
 
 static GtkWidget *login_view(UiState *state)
 {
-    GtkWidget *root = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *card = rounded_card(520);
-    GtkWidget *cardBox = gtk_vbox_new(FALSE, 12);
+    GtkWidget *cardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     GtkWidget *title = gtk_label_new(NULL);
     GtkWidget *loginBtn = gtk_button_new_with_label("Sign In");
-    GdkColor normalBg;
-    GdkColor hoverBg;
-    GdkColor whiteFg;
     GtkWidget *signupLink = gtk_link_button_new_with_label(
         "", "Don't have an account? Sign Up");
     GtkSizeGroup *authFields = gtk_size_group_new(
         GTK_SIZE_GROUP_HORIZONTAL);
     gtk_container_set_border_width(GTK_CONTAINER(cardBox), 32);
     gtk_box_set_spacing(GTK_BOX(cardBox), 14);
-    {
-        GtkWidget *heroAlignment =
-            gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-        gtk_container_add(GTK_CONTAINER(heroAlignment),
-                          make_auth_hero());
-        gtk_box_pack_start(GTK_BOX(cardBox), heroAlignment,
-                           FALSE, FALSE, 4);
-    }
+    gtk_box_pack_start(GTK_BOX(cardBox), make_auth_hero(),
+                       FALSE, FALSE, 4);
     gtk_label_set_markup(GTK_LABEL(title),
         "<span size='x-large' weight='bold'>Welcome to PARKY</span>");
-    gtk_misc_set_alignment(GTK_MISC(title), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(title), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(title), 0.5);
     gtk_box_pack_start(GTK_BOX(cardBox), title, FALSE, FALSE, 8);
     gtk_box_pack_start(GTK_BOX(cardBox),
-                       make_auth_row(GTK_STOCK_NETWORK,
+                       make_auth_row("network-workgroup",
                                      "Email",
                                      &state->loginEmail,
                                      authFields),
                        FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(cardBox),
-                       make_auth_row(GTK_STOCK_DIALOG_AUTHENTICATION,
+                       make_auth_row("dialog-password",
                                      "Password",
                                      &state->loginPassword,
                                      authFields),
@@ -2897,32 +2757,16 @@ static GtkWidget *login_view(UiState *state)
     gtk_widget_set_size_request(card, 520, -1);
     gtk_widget_set_size_request(state->loginEmail, 330, 36);
     gtk_widget_set_size_request(state->loginPassword, 330, 36);
-    gtk_entry_set_visibility(GTK_ENTRY(state->loginPassword), TRUE);
+    gtk_entry_set_visibility(GTK_ENTRY(state->loginPassword), FALSE);
     gtk_widget_set_size_request(loginBtn, 180, 40);
-    gdk_color_parse("#1B2A4A", &normalBg);
-    gdk_color_parse("#2B4478", &hoverBg);
-    gdk_color_parse("#FFFFFF", &whiteFg);
-    gtk_widget_modify_bg(loginBtn, GTK_STATE_NORMAL, &normalBg);
-    gtk_widget_modify_bg(loginBtn, GTK_STATE_PRELIGHT, &hoverBg);
-    gtk_widget_modify_fg(loginBtn, GTK_STATE_NORMAL, &whiteFg);
-    gtk_widget_modify_fg(loginBtn, GTK_STATE_PRELIGHT, &whiteFg);
-    if (GTK_IS_BIN(loginBtn)) {
-        GtkWidget *loginLabel = gtk_bin_get_child(GTK_BIN(loginBtn));
-        if (GTK_IS_LABEL(loginLabel)) {
-            gtk_widget_modify_fg(loginLabel, GTK_STATE_NORMAL, &whiteFg);
-            gtk_widget_modify_fg(loginLabel, GTK_STATE_PRELIGHT, &whiteFg);
-        }
-    }
-    {
-        GtkWidget *loginAlignment =
-            gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-        gtk_container_add(GTK_CONTAINER(loginAlignment), loginBtn);
-        gtk_box_pack_start(GTK_BOX(cardBox), loginAlignment,
-                           FALSE, FALSE, 8);
-    }
+    style_button_colors(loginBtn, "#1B2A4A", "#2B4478", "#FFFFFF");
+    gtk_widget_set_halign(loginBtn, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(cardBox), loginBtn, FALSE, FALSE, 8);
     gtk_box_pack_start(GTK_BOX(cardBox), signupLink, FALSE, FALSE, 4);
     gtk_container_add(GTK_CONTAINER(card), cardBox);
-    gtk_container_add(GTK_CONTAINER(root), card);
+    gtk_widget_set_halign(card, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(card, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(root), card, TRUE, TRUE, 0);
     g_signal_connect(loginBtn, "clicked", G_CALLBACK(login_clicked), state);
     g_signal_connect(signupLink, "clicked",
                      G_CALLBACK(open_signup_clicked), state);
@@ -2957,11 +2801,11 @@ static void admin_add_user_clicked(GtkWidget *widget, gpointer user_data)
     UiState *state = (UiState *)user_data;
     UserRole role = admin_action_role(widget);
     const char *name =
-        entry_placeholder_value(admin_user_name(state, role));
+        gtk_entry_get_text(GTK_ENTRY(admin_user_name(state, role)));
     const char *email =
-        entry_placeholder_value(admin_user_email(state, role));
+        gtk_entry_get_text(GTK_ENTRY(admin_user_email(state, role)));
     const char *password =
-        entry_placeholder_value(admin_user_password(state, role));
+        gtk_entry_get_text(GTK_ENTRY(admin_user_password(state, role)));
     User user;
     int active = role == USER_AGENT ?
                  gtk_combo_box_get_active(GTK_COMBO_BOX(
@@ -3004,11 +2848,11 @@ static void admin_edit_user_clicked(GtkWidget *widget, gpointer user_data)
         return;
     }
     snprintf(user.name, sizeof(user.name), "%s",
-             entry_placeholder_value(admin_user_name(state, role)));
+             gtk_entry_get_text(GTK_ENTRY(admin_user_name(state, role))));
     snprintf(user.email, sizeof(user.email), "%s",
-             entry_placeholder_value(admin_user_email(state, role)));
+             gtk_entry_get_text(GTK_ENTRY(admin_user_email(state, role))));
     snprintf(user.password, sizeof(user.password), "%s",
-             entry_placeholder_value(admin_user_password(state, role)));
+             gtk_entry_get_text(GTK_ENTRY(admin_user_password(state, role))));
     active = role == USER_AGENT ?
              gtk_combo_box_get_active(GTK_COMBO_BOX(
                  state->adminAgentParking)) : 0;
@@ -3097,13 +2941,13 @@ static void admin_add_parking_clicked(GtkWidget *widget, gpointer user_data)
     memset(&parking, 0, sizeof(parking));
     parking.id = next_id_from_parkings(state->data);
     snprintf(parking.name, sizeof(parking.name), "%s",
-             entry_placeholder_value(state->adminParkingName));
+             gtk_entry_get_text(GTK_ENTRY(state->adminParkingName)));
     snprintf(parking.address, sizeof(parking.address), "%s",
-             entry_placeholder_value(state->adminParkingAddress));
+             gtk_entry_get_text(GTK_ENTRY(state->adminParkingAddress)));
     parking.totalSpots =
-        atoi(entry_placeholder_value(state->adminParkingTotal));
+        atoi(gtk_entry_get_text(GTK_ENTRY(state->adminParkingTotal)));
     parking.availableSpots =
-        atoi(entry_placeholder_value(state->adminParkingAvailable));
+        atoi(gtk_entry_get_text(GTK_ENTRY(state->adminParkingAvailable)));
     if (parking.name[0] == '\0' || parking.address[0] == '\0' ||
         parking.totalSpots <= 0 ||
         parking.availableSpots < 0 ||
@@ -3137,13 +2981,13 @@ static void admin_update_parking_clicked(GtkWidget *widget, gpointer user_data)
     memset(&parking, 0, sizeof(parking));
     parking.id = id;
     snprintf(parking.name, sizeof(parking.name), "%s",
-             entry_placeholder_value(state->adminParkingName));
+             gtk_entry_get_text(GTK_ENTRY(state->adminParkingName)));
     snprintf(parking.address, sizeof(parking.address), "%s",
-             entry_placeholder_value(state->adminParkingAddress));
+             gtk_entry_get_text(GTK_ENTRY(state->adminParkingAddress)));
     parking.totalSpots =
-        atoi(entry_placeholder_value(state->adminParkingTotal));
+        atoi(gtk_entry_get_text(GTK_ENTRY(state->adminParkingTotal)));
     parking.availableSpots =
-        atoi(entry_placeholder_value(state->adminParkingAvailable));
+        atoi(gtk_entry_get_text(GTK_ENTRY(state->adminParkingAvailable)));
     if (parking.name[0] == '\0' || parking.address[0] == '\0' ||
         parking.totalSpots <= 0 ||
         parking.availableSpots < 0 ||
@@ -3260,24 +3104,38 @@ static GtkWidget *make_kpi_pill(const char *caption, GtkWidget **valueLabel,
                                 const char *valueColorHex)
 {
     GtkWidget *event = gtk_event_box_new();
-    GtkWidget *vbox  = gtk_vbox_new(FALSE, 3);
+    GtkWidget *vbox  = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     GtkWidget *val   = gtk_label_new(NULL);
     GtkWidget *cap   = gtk_label_new(NULL);
-    GdkColor pillBg;
     char capMarkup[160];
+    char pillName[32];
+    char pillCss[128];
 
-    gdk_color_parse(pillColorHex, &pillBg);
-    gtk_widget_modify_bg(event, GTK_STATE_NORMAL, &pillBg);
+    snprintf(pillName, sizeof(pillName), "parky-pill-%d", ++cssWidgetCounter);
+    gtk_widget_set_name(event, pillName);
+    snprintf(pillCss, sizeof(pillCss), "#%s { background-color: %s; }",
+             pillName, pillColorHex);
+    {
+        GtkCssProvider *provider = gtk_css_provider_new();
+        gtk_css_provider_load_from_data(provider, pillCss, -1, NULL);
+        gtk_style_context_add_provider(
+            gtk_widget_get_style_context(event),
+            GTK_STYLE_PROVIDER(provider),
+            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        g_object_unref(provider);
+    }
     gtk_container_set_border_width(GTK_CONTAINER(vbox), 10);
 
     snprintf(capMarkup, sizeof(capMarkup),
              "<span foreground='white' size='small' weight='bold'>%s</span>",
              caption);
     gtk_label_set_markup(GTK_LABEL(cap), capMarkup);
-    gtk_misc_set_alignment(GTK_MISC(cap), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(cap), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(cap), 0.5);
 
     (void)valueColorHex; /* value markup set dynamically in refresh */
-    gtk_misc_set_alignment(GTK_MISC(val), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(val), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(val), 0.5);
 
     gtk_box_pack_start(GTK_BOX(vbox), val, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), cap, FALSE, FALSE, 0);
@@ -3291,12 +3149,10 @@ static GtkWidget *make_admin_panel_card(GtkWidget *child, int width)
 {
     GtkWidget *frame = gtk_frame_new(NULL);
     GtkWidget *event = gtk_event_box_new();
-    GdkColor white;
 
-    gdk_color_parse("#FFFFFF", &white);
     gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
     gtk_widget_set_size_request(frame, width, -1);
-    gtk_widget_modify_bg(event, GTK_STATE_NORMAL, &white);
+    gtk_widget_set_name(event, "parky-card");
     gtk_container_add(GTK_CONTAINER(event), child);
     gtk_container_add(GTK_CONTAINER(frame), event);
     return frame;
@@ -3306,17 +3162,14 @@ static GtkWidget *admin_panel_entry_row(const char *iconStock,
                                         const char *placeholder,
                                         GtkWidget **entry)
 {
-    GtkWidget *box  = gtk_hbox_new(FALSE, 8);
-    GtkWidget *icon = gtk_image_new_from_stock(iconStock, GTK_ICON_SIZE_BUTTON);
+    GtkWidget *box  = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *icon = gtk_image_new_from_icon_name(iconStock, GTK_ICON_SIZE_BUTTON);
     GtkWidget *text = gtk_entry_new();
-    GdkColor white;
 
-    gdk_color_parse("#FFFFFF", &white);
     gtk_widget_set_size_request(icon, 20, 20);
     gtk_widget_set_size_request(text, -1, 34);
-    gtk_widget_modify_base(text, GTK_STATE_NORMAL, &white);
     gtk_entry_set_alignment(GTK_ENTRY(text), 0.0);
-    set_entry_placeholder(text, placeholder);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(text), placeholder);
     gtk_box_pack_start(GTK_BOX(box), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), text, TRUE, TRUE, 0);
     *entry = text;
@@ -3330,9 +3183,8 @@ static GtkWidget *make_admin_action_button(const char *labelText,
                                            const char *fgHex)
 {
     GtkWidget *button  = gtk_button_new();
-    GtkWidget *align   = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-    GtkWidget *content = gtk_hbox_new(FALSE, 6);
-    GtkWidget *icon    = gtk_image_new_from_stock(stock, GTK_ICON_SIZE_BUTTON);
+    GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    GtkWidget *icon    = gtk_image_new_from_icon_name(stock, GTK_ICON_SIZE_BUTTON);
     GtkWidget *label   = gtk_label_new(NULL);
     gchar *escaped     = g_markup_escape_text(labelText, -1);
     char markup[160];
@@ -3343,8 +3195,9 @@ static GtkWidget *make_admin_action_button(const char *labelText,
     gtk_label_set_markup(GTK_LABEL(label), markup);
     gtk_box_pack_start(GTK_BOX(content), icon,  FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(content), label, FALSE, FALSE, 0);
-    gtk_container_add(GTK_CONTAINER(align),  content);
-    gtk_container_add(GTK_CONTAINER(button), align);
+    gtk_widget_set_halign(content, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(content, GTK_ALIGN_CENTER);
+    gtk_container_add(GTK_CONTAINER(button), content);
     gtk_widget_set_size_request(button, -1, 36);
     style_action_button(button, bgHex, prelightHex, fgHex);
     return button;
@@ -3353,7 +3206,7 @@ static GtkWidget *make_admin_action_button(const char *labelText,
 static GtkWidget *admin_view(UiState *state)
 {
     /* ---- outer shell ---- */
-    GtkWidget *root = gtk_vbox_new(FALSE, 0);
+    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *heroBar;                     /* KPI hero bar */
     GtkWidget *heroBarInner;
     GtkWidget *tabs = gtk_notebook_new();
@@ -3363,10 +3216,10 @@ static GtkWidget *admin_view(UiState *state)
     GtkWidget *kpiRow;
 
     /* ---- Overview tab ---- */
-    GtkWidget *overview = gtk_vbox_new(FALSE, 8);
+    GtkWidget *overview = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *overviewInner;
     GtkWidget *overviewEvent;
-    GtkWidget *occupancyHeader = gtk_hbox_new(FALSE, 8);
+    GtkWidget *occupancyHeader = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *occupancyTitle  = gtk_label_new(NULL);
     GtkListStore *occupancyStore;
     GtkWidget *occupancyCard;
@@ -3375,10 +3228,10 @@ static GtkWidget *admin_view(UiState *state)
     };
 
     /* ---- per-tab panes ---- */
-    GtkWidget *usersTab      = gtk_hbox_new(FALSE, 8);
-    GtkWidget *agentsTab     = gtk_hbox_new(FALSE, 8);
-    GtkWidget *parkingsTab   = gtk_hbox_new(FALSE, 8);
-    GtkWidget *complaintsTab = gtk_hbox_new(FALSE, 8);
+    GtkWidget *usersTab      = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *agentsTab     = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *parkingsTab   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *complaintsTab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 
     GtkWidget *usersPanelBox, *agentsPanelBox, *parkingPanelBox,
               *complaintPanelBox;
@@ -3390,14 +3243,14 @@ static GtkWidget *admin_view(UiState *state)
     GtkTreeSelection *selection;
 
     /* Shared parking combo for Agents tab */
-    GtkWidget *parkingCombo = gtk_combo_box_new_text();
+    GtkWidget *parkingCombo = gtk_combo_box_text_new();
 
     /* Action buttons */
     GtkWidget *addUser, *editUser, *deleteUser;
     GtkWidget *addAgent, *editAgent, *deleteAgent, *assignAgent;
     GtkWidget *addParking, *updateParking, *deleteParking;
     GtkWidget *resolveComplaint, *deleteComplaint;
-    GtkWidget *actionsTable;
+    GtkWidget *actionsGrid;
     GtkWidget *detailScroller;
 
     const char *userTitles[]    = {"ID", "Username", "Email"};
@@ -3409,10 +3262,6 @@ static GtkWidget *admin_view(UiState *state)
     const char *complaintTitles[] = {"ID", "From", "Subject", "Status"};
 
     int i;
-    GdkColor navy, white, slate;
-    gdk_color_parse("#1B2A4A", &navy);
-    gdk_color_parse("#FFFFFF", &white);
-    gdk_color_parse("#C5D3E6", &slate);
 
     gtk_container_set_border_width(GTK_CONTAINER(root), 0);
 
@@ -3432,7 +3281,8 @@ static GtkWidget *admin_view(UiState *state)
     state->adminPendingComplaints  = gtk_label_new(NULL);
     state->adminGlobalOccupancy    = gtk_label_new(NULL);
 
-    kpiRow = gtk_hbox_new(TRUE, 6);
+    kpiRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_set_homogeneous(GTK_BOX(kpiRow), TRUE);
     {
         /* pill colours: Total Users=blue, Parkings=indigo,
            Agents=teal, Complaints=amber-red, Occupancy=emerald */
@@ -3465,12 +3315,12 @@ static GtkWidget *admin_view(UiState *state)
                                TRUE, TRUE, 0);
     }
 
-    heroBarInner = gtk_vbox_new(FALSE, 0);
+    heroBarInner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_set_border_width(GTK_CONTAINER(heroBarInner), 8);
     gtk_box_pack_start(GTK_BOX(heroBarInner), kpiRow, FALSE, FALSE, 0);
 
     heroBar = gtk_event_box_new();
-    gtk_widget_modify_bg(heroBar, GTK_STATE_NORMAL, &slate);
+    gtk_widget_set_name(heroBar, "parky-slate");
     gtk_container_add(GTK_CONTAINER(heroBar), heroBarInner);
     gtk_box_pack_start(GTK_BOX(root), heroBar, FALSE, FALSE, 0);
 
@@ -3482,8 +3332,8 @@ static GtkWidget *admin_view(UiState *state)
 
     /* -- Overview & Stats tab -- */
     overviewEvent = gtk_event_box_new();
-    gtk_widget_modify_bg(overviewEvent, GTK_STATE_NORMAL, &slate);
-    overviewInner = gtk_vbox_new(FALSE, 8);
+    gtk_widget_set_name(overviewEvent, "parky-slate");
+    overviewInner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(overviewInner), 10);
 
     gtk_label_set_markup(GTK_LABEL(occupancyTitle),
@@ -3491,7 +3341,8 @@ static GtkWidget *admin_view(UiState *state)
                          " weight='bold'>"
                          "Parking Occupancy &amp; Revenue Summary"
                          "</span>");
-    gtk_misc_set_alignment(GTK_MISC(occupancyTitle), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(occupancyTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(occupancyTitle), 0.5);
     gtk_box_pack_start(GTK_BOX(occupancyHeader), occupancyTitle,
                        TRUE, TRUE, 0);
 
@@ -3507,7 +3358,7 @@ static GtkWidget *admin_view(UiState *state)
     gtk_container_add(GTK_CONTAINER(overviewEvent), overviewInner);
     gtk_container_add(GTK_CONTAINER(overview), overviewEvent);
 
-    tabLabel = make_stock_tab("Overview & Stats", GTK_STOCK_HOME);
+    tabLabel = make_stock_tab("Overview & Stats", "go-home");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), overview, tabLabel);
 
@@ -3522,57 +3373,57 @@ static GtkWidget *admin_view(UiState *state)
                        TRUE, TRUE, 0);
 
     /* right-hand management panel */
-    usersPanelBox = gtk_vbox_new(FALSE, 8);
+    usersPanelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(usersPanelBox), 12);
     {
         GtkWidget *panelTitle = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(panelTitle),
             "<span foreground='#1B2A4A' size='large' weight='bold'>"
             "Citizen Management</span>");
-        gtk_misc_set_alignment(GTK_MISC(panelTitle), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(panelTitle), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(panelTitle), 0.5);
         gtk_box_pack_start(GTK_BOX(usersPanelBox), panelTitle,
                            FALSE, FALSE, 2);
     }
     gtk_box_pack_start(GTK_BOX(usersPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_ORIENTATION_PORTRAIT,
+                       admin_panel_entry_row("avatar-default",
                                              "Username",
                                              &state->adminCitizenName),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(usersPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_NETWORK, "Email",
+                       admin_panel_entry_row("network-workgroup", "Email",
                                              &state->adminCitizenEmail),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(usersPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_DIALOG_AUTHENTICATION,
+                       admin_panel_entry_row("dialog-password",
                                              "Password",
                                              &state->adminCitizenPassword),
                        FALSE, FALSE, 2);
 
-    addUser    = make_admin_action_button("Add",    GTK_STOCK_ADD,
+    addUser    = make_admin_action_button("Add",    "list-add",
                                           "#287A4D", "#1A5C38", "#FFFFFF");
-    editUser   = make_admin_action_button("Edit",   GTK_STOCK_EDIT,
+    editUser   = make_admin_action_button("Edit",   "document-edit",
                                           "#1F5FBF", "#174AA0", "#FFFFFF");
-    deleteUser = make_admin_action_button("Delete", GTK_STOCK_DELETE,
+    deleteUser = make_admin_action_button("Delete", "edit-delete",
                                           "#B33A3A", "#8B2929", "#FFFFFF");
     gtk_widget_set_tooltip_text(addUser,    "Add new citizen");
     gtk_widget_set_tooltip_text(editUser,   "Edit selected citizen");
     gtk_widget_set_tooltip_text(deleteUser, "Delete selected citizen");
 
     {
-        GtkWidget *actionsRow   = gtk_hbox_new(FALSE, 8);
-        GtkWidget *actionsAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         gtk_box_pack_start(GTK_BOX(actionsRow), addUser,    FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), editUser,   FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), deleteUser, FALSE, FALSE, 0);
-        gtk_container_add(GTK_CONTAINER(actionsAlign), actionsRow);
-        gtk_box_pack_start(GTK_BOX(usersPanelBox), actionsAlign,
+        gtk_widget_set_halign(actionsRow, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(usersPanelBox), actionsRow,
                            FALSE, FALSE, 6);
     }
 
     usersPanelCard = make_admin_panel_card(usersPanelBox, 280);
     gtk_box_pack_start(GTK_BOX(usersTab), usersPanelCard, FALSE, FALSE, 0);
 
-    tabLabel = make_stock_tab("Users", GTK_STOCK_ORIENTATION_PORTRAIT);
+    tabLabel = make_stock_tab("Users", "avatar-default");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), usersTab, tabLabel);
 
@@ -3604,35 +3455,36 @@ static GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(agentsTab), state->adminAgents,
                        TRUE, TRUE, 0);
 
-    gtk_combo_box_append_text(GTK_COMBO_BOX(parkingCombo), "Unassigned");
+    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(parkingCombo), "Unassigned");
     for (i = 0; i < state->data->parkingCount; ++i)
-        gtk_combo_box_append_text(GTK_COMBO_BOX(parkingCombo),
+        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(parkingCombo),
                                   state->data->parkings[i].name);
     gtk_combo_box_set_active(GTK_COMBO_BOX(parkingCombo), 0);
     state->adminAgentParking = parkingCombo;
 
-    agentsPanelBox = gtk_vbox_new(FALSE, 8);
+    agentsPanelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(agentsPanelBox), 12);
     {
         GtkWidget *panelTitle = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(panelTitle),
             "<span foreground='#1B2A4A' size='large' weight='bold'>"
             "Agent Management</span>");
-        gtk_misc_set_alignment(GTK_MISC(panelTitle), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(panelTitle), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(panelTitle), 0.5);
         gtk_box_pack_start(GTK_BOX(agentsPanelBox), panelTitle,
                            FALSE, FALSE, 2);
     }
     gtk_box_pack_start(GTK_BOX(agentsPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_ORIENTATION_PORTRAIT,
+                       admin_panel_entry_row("avatar-default",
                                              "Username",
                                              &state->adminAgentName),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(agentsPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_NETWORK, "Email",
+                       admin_panel_entry_row("network-workgroup", "Email",
                                              &state->adminAgentEmail),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(agentsPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_DIALOG_AUTHENTICATION,
+                       admin_panel_entry_row("dialog-password",
                                              "Password",
                                              &state->adminAgentPassword),
                        FALSE, FALSE, 2);
@@ -3641,20 +3493,21 @@ static GtkWidget *admin_view(UiState *state)
         gtk_label_set_markup(GTK_LABEL(assignLbl),
             "<span foreground='#475569' size='small'"
             " weight='bold'>Assigned Parking</span>");
-        gtk_misc_set_alignment(GTK_MISC(assignLbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(assignLbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(assignLbl), 0.5);
         gtk_box_pack_start(GTK_BOX(agentsPanelBox), assignLbl,
                            FALSE, FALSE, 2);
     }
     gtk_box_pack_start(GTK_BOX(agentsPanelBox), parkingCombo,
                        FALSE, FALSE, 2);
 
-    addAgent    = make_admin_action_button("Add",    GTK_STOCK_ADD,
+    addAgent    = make_admin_action_button("Add",    "list-add",
                                            "#287A4D", "#1A5C38", "#FFFFFF");
-    editAgent   = make_admin_action_button("Edit",   GTK_STOCK_EDIT,
+    editAgent   = make_admin_action_button("Edit",   "document-edit",
                                            "#1F5FBF", "#174AA0", "#FFFFFF");
-    deleteAgent = make_admin_action_button("Delete", GTK_STOCK_DELETE,
+    deleteAgent = make_admin_action_button("Delete", "edit-delete",
                                            "#B33A3A", "#8B2929", "#FFFFFF");
-    assignAgent = make_admin_action_button("Assign", GTK_STOCK_APPLY,
+    assignAgent = make_admin_action_button("Assign", "object-select",
                                            "#F2A900", "#D97706", "#1B2A4A");
     gtk_widget_set_tooltip_text(addAgent,    "Add new parking agent");
     gtk_widget_set_tooltip_text(editAgent,   "Edit selected agent");
@@ -3664,28 +3517,24 @@ static GtkWidget *admin_view(UiState *state)
 
     /* Clean 2x2 grid: the 4th button (Assign) can never be clipped
        by the right edge of the 280px card. */
-    actionsTable = gtk_table_new(2, 2, FALSE);
-    gtk_table_set_row_spacings(GTK_TABLE(actionsTable), 6);
-    gtk_table_set_col_spacings(GTK_TABLE(actionsTable), 6);
+    actionsGrid = gtk_grid_new();
+    gtk_grid_set_row_spacing(GTK_GRID(actionsGrid), 6);
+    gtk_grid_set_column_spacing(GTK_GRID(actionsGrid), 6);
     gtk_widget_set_size_request(addAgent,    116, 34);
     gtk_widget_set_size_request(editAgent,   116, 34);
     gtk_widget_set_size_request(deleteAgent, 116, 34);
     gtk_widget_set_size_request(assignAgent, 116, 34);
-    gtk_table_attach(GTK_TABLE(actionsTable), addAgent,    0, 1, 0, 1,
-                     GTK_FILL, GTK_FILL, 0, 0);
-    gtk_table_attach(GTK_TABLE(actionsTable), editAgent,   1, 2, 0, 1,
-                     GTK_FILL, GTK_FILL, 0, 0);
-    gtk_table_attach(GTK_TABLE(actionsTable), deleteAgent, 0, 1, 1, 2,
-                     GTK_FILL, GTK_FILL, 0, 0);
-    gtk_table_attach(GTK_TABLE(actionsTable), assignAgent, 1, 2, 1, 2,
-                     GTK_FILL, GTK_FILL, 0, 0);
-    gtk_box_pack_start(GTK_BOX(agentsPanelBox), actionsTable,
+    gtk_grid_attach(GTK_GRID(actionsGrid), addAgent,    0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(actionsGrid), editAgent,   1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(actionsGrid), deleteAgent, 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(actionsGrid), assignAgent, 1, 1, 1, 1);
+    gtk_box_pack_start(GTK_BOX(agentsPanelBox), actionsGrid,
                        FALSE, FALSE, 6);
 
     agentsPanelCard = make_admin_panel_card(agentsPanelBox, 280);
     gtk_box_pack_start(GTK_BOX(agentsTab), agentsPanelCard, FALSE, FALSE, 0);
 
-    tabLabel = make_stock_tab("Agents", GTK_STOCK_EXECUTE);
+    tabLabel = make_stock_tab("Agents", "system-run");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), agentsTab, tabLabel);
 
@@ -3720,53 +3569,53 @@ static GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(parkingsTab), state->adminParkings,
                        TRUE, TRUE, 0);
 
-    parkingPanelBox = gtk_vbox_new(FALSE, 8);
+    parkingPanelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(parkingPanelBox), 12);
     {
         GtkWidget *panelTitle = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(panelTitle),
             "<span foreground='#1B2A4A' size='large' weight='bold'>"
             "Parking Management</span>");
-        gtk_misc_set_alignment(GTK_MISC(panelTitle), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(panelTitle), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(panelTitle), 0.5);
         gtk_box_pack_start(GTK_BOX(parkingPanelBox), panelTitle,
                            FALSE, FALSE, 2);
     }
     gtk_box_pack_start(GTK_BOX(parkingPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_DND, "Name",
+                       admin_panel_entry_row("text-x-generic", "Name",
                                              &state->adminParkingName),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(parkingPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_JUMP_TO,
+                       admin_panel_entry_row("go-jump",
                                              "Address/Zone",
                                              &state->adminParkingAddress),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(parkingPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_INDEX, "Total Spots",
+                       admin_panel_entry_row("view-list", "Total Spots",
                                              &state->adminParkingTotal),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(parkingPanelBox),
-                       admin_panel_entry_row(GTK_STOCK_APPLY, "Available",
+                       admin_panel_entry_row("object-select", "Available",
                                              &state->adminParkingAvailable),
                        FALSE, FALSE, 2);
 
-    addParking    = make_admin_action_button("Add",    GTK_STOCK_ADD,
+    addParking    = make_admin_action_button("Add",    "list-add",
                                              "#287A4D", "#1A5C38", "#FFFFFF");
-    updateParking = make_admin_action_button("Edit",   GTK_STOCK_EDIT,
+    updateParking = make_admin_action_button("Edit",   "document-edit",
                                              "#1F5FBF", "#174AA0", "#FFFFFF");
-    deleteParking = make_admin_action_button("Delete", GTK_STOCK_DELETE,
+    deleteParking = make_admin_action_button("Delete", "edit-delete",
                                              "#B33A3A", "#8B2929", "#FFFFFF");
     gtk_widget_set_tooltip_text(addParking,    "Add new parking");
     gtk_widget_set_tooltip_text(updateParking, "Update selected parking");
     gtk_widget_set_tooltip_text(deleteParking, "Delete selected parking");
 
     {
-        GtkWidget *actionsRow   = gtk_hbox_new(FALSE, 8);
-        GtkWidget *actionsAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         gtk_box_pack_start(GTK_BOX(actionsRow), addParking,    FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), updateParking, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), deleteParking, FALSE, FALSE, 0);
-        gtk_container_add(GTK_CONTAINER(actionsAlign), actionsRow);
-        gtk_box_pack_start(GTK_BOX(parkingPanelBox), actionsAlign,
+        gtk_widget_set_halign(actionsRow, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(parkingPanelBox), actionsRow,
                            FALSE, FALSE, 6);
     }
 
@@ -3774,7 +3623,7 @@ static GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(parkingsTab), parkingPanelCard,
                        FALSE, FALSE, 0);
 
-    tabLabel = make_stock_tab("Parkings", GTK_STOCK_DIRECTORY);
+    tabLabel = make_stock_tab("Parkings", "folder");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), parkingsTab, tabLabel);
 
@@ -3801,14 +3650,15 @@ static GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(complaintsTab), state->adminComplaints,
                        TRUE, TRUE, 0);
 
-    complaintPanelBox = gtk_vbox_new(FALSE, 8);
+    complaintPanelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(complaintPanelBox), 12);
     {
         GtkWidget *panelTitle = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(panelTitle),
             "<span foreground='#1B2A4A' size='large' weight='bold'>"
             "Complaint Details</span>");
-        gtk_misc_set_alignment(GTK_MISC(panelTitle), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(panelTitle), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(panelTitle), 0.5);
         gtk_box_pack_start(GTK_BOX(complaintPanelBox), panelTitle,
                            FALSE, FALSE, 2);
     }
@@ -3821,8 +3671,6 @@ static GtkWidget *admin_view(UiState *state)
         GTK_TEXT_VIEW(state->adminComplaintDetail), GTK_WRAP_WORD);
     gtk_text_view_set_editable(
         GTK_TEXT_VIEW(state->adminComplaintDetail), FALSE);
-    gtk_widget_modify_base(state->adminComplaintDetail,
-                           GTK_STATE_NORMAL, &white);
     gtk_widget_set_size_request(detailScroller, -1, 240);
     gtk_container_add(GTK_CONTAINER(detailScroller),
                       state->adminComplaintDetail);
@@ -3830,23 +3678,22 @@ static GtkWidget *admin_view(UiState *state)
                        TRUE, TRUE, 4);
 
     resolveComplaint = make_admin_action_button(
-        "Resolve", GTK_STOCK_APPLY, "#287A4D", "#1A5C38", "#FFFFFF");
+        "Resolve", "object-select", "#287A4D", "#1A5C38", "#FFFFFF");
     deleteComplaint  = make_admin_action_button(
-        "Delete",  GTK_STOCK_DELETE, "#B33A3A", "#8B2929", "#FFFFFF");
+        "Delete",  "edit-delete", "#B33A3A", "#8B2929", "#FFFFFF");
     gtk_widget_set_tooltip_text(resolveComplaint,
                                 "Resolve selected complaint");
     gtk_widget_set_tooltip_text(deleteComplaint,
                                 "Delete selected complaint");
 
     {
-        GtkWidget *actionsRow   = gtk_hbox_new(FALSE, 8);
-        GtkWidget *actionsAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         gtk_box_pack_start(GTK_BOX(actionsRow), resolveComplaint,
                            FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), deleteComplaint,
                            FALSE, FALSE, 0);
-        gtk_container_add(GTK_CONTAINER(actionsAlign), actionsRow);
-        gtk_box_pack_start(GTK_BOX(complaintPanelBox), actionsAlign,
+        gtk_widget_set_halign(actionsRow, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(complaintPanelBox), actionsRow,
                            FALSE, FALSE, 6);
     }
 
@@ -3854,7 +3701,7 @@ static GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(complaintsTab), complaintPanelCard,
                        FALSE, FALSE, 0);
 
-    tabLabel = make_stock_tab("Complaints", GTK_STOCK_DIALOG_WARNING);
+    tabLabel = make_stock_tab("Complaints", "dialog-warning");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), complaintsTab, tabLabel);
 
@@ -3878,39 +3725,39 @@ static GtkWidget *admin_view(UiState *state)
 
 static GtkWidget *agent_view(UiState *state)
 {
-    GtkWidget *root = gtk_vbox_new(FALSE, 10);
+    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     GtkWidget *header = make_dashboard_header(state, "AGENT");
-    GtkWidget *heroInner = gtk_hbox_new(FALSE, 16);
+    GtkWidget *heroInner = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
     GtkWidget *heroCard;
-    GtkWidget *heroInfo = gtk_vbox_new(FALSE, 4);
-    GtkWidget *heroCounters = gtk_hbox_new(TRUE, 14);
-    GtkWidget *heroButtons = gtk_hbox_new(FALSE, 10);
+    GtkWidget *heroInfo = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *heroCounters = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
+    gtk_box_set_homogeneous(GTK_BOX(heroCounters), TRUE);
+    GtkWidget *heroButtons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget *tabs = gtk_notebook_new();
 
-    GtkWidget *reservationsTab = gtk_hbox_new(FALSE, 10);
+    GtkWidget *reservationsTab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget *resTabLabel;
-    GtkWidget *resPanelBox = gtk_vbox_new(FALSE, 12);
+    GtkWidget *resPanelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     GtkWidget *resPanelCard;
     GtkWidget *resPanelTitle = gtk_label_new(NULL);
     GtkWidget *resPanelHint = gtk_label_new(NULL);
     GtkWidget *approveBtn;
     GtkWidget *rejectBtn;
 
-    GtkWidget *servicesTab = gtk_hbox_new(FALSE, 10);
+    GtkWidget *servicesTab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget *svcTabLabel;
-    GtkWidget *svcPanelBox = gtk_vbox_new(FALSE, 10);
+    GtkWidget *svcPanelBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     GtkWidget *svcPanelCard;
     GtkWidget *svcPanelTitle = gtk_label_new(NULL);
-    GtkWidget *svcActions = gtk_hbox_new(FALSE, 8);
-    GtkWidget *svcActionsAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+    GtkWidget *svcActions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *addSvcBtn;
     GtkWidget *editSvcBtn;
     GtkWidget *toggleSvcBtn;
     GtkWidget *deleteSvcBtn;
 
-    GtkWidget *issueTab = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
+    GtkWidget *issueTab = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *issueTabLabel;
-    GtkWidget *issueCardBox = gtk_vbox_new(FALSE, 12);
+    GtkWidget *issueCardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     GtkWidget *issueCard;
     GtkWidget *issueTitle = gtk_label_new(NULL);
     GtkWidget *issueSubtitle = gtk_label_new(NULL);
@@ -3918,12 +3765,10 @@ static GtkWidget *agent_view(UiState *state)
     GtkWidget *issueDescFrame = gtk_frame_new(NULL);
     GtkWidget *issueScroller = gtk_scrolled_window_new(NULL, NULL);
     GtkWidget *sendReportBtn;
-    GtkWidget *sendReportAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
 
     GtkListStore *store;
     GtkWidget *tree;
     GtkTreeSelection *selection;
-    GdkColor white;
     const char *reservationTitles[] = {
         "ID", "Citizen", "Date", "Time", "Services", "Total (TND)", "Status"
     };
@@ -3931,15 +3776,16 @@ static GtkWidget *agent_view(UiState *state)
         "ID", "Service Name", "Description", "Price (TND)", "Status"
     };
 
-    gdk_color_parse("#FFFFFF", &white);
     gtk_container_set_border_width(GTK_CONTAINER(root), 8);
     gtk_box_pack_start(GTK_BOX(root), header, FALSE, FALSE, 0);
 
     /* Assigned Parking Hero Card */
     state->agentParkingHeroTitle = gtk_label_new(NULL);
     state->agentParkingRate = gtk_label_new(NULL);
-    gtk_misc_set_alignment(GTK_MISC(state->agentParkingHeroTitle), 0.0, 0.5);
-    gtk_misc_set_alignment(GTK_MISC(state->agentParkingRate), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(state->agentParkingHeroTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(state->agentParkingHeroTitle), 0.5);
+    gtk_label_set_xalign(GTK_LABEL(state->agentParkingRate), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(state->agentParkingRate), 0.5);
     gtk_box_pack_start(GTK_BOX(heroInfo), state->agentParkingHeroTitle,
                        FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(heroInfo), state->agentParkingRate,
@@ -3959,10 +3805,10 @@ static GtkWidget *agent_view(UiState *state)
                        TRUE, TRUE, 0);
 
     state->agentSpotPlusBtn = make_agent_button(
-        "+1 Free Spot", GTK_STOCK_ADD,
+        "+1 Free Spot", "list-add",
         "#10B981", "#059669", "#FFFFFF", 160, 48);
     state->agentSpotMinusBtn = make_agent_button(
-        "-1 Spot Occupied", GTK_STOCK_REMOVE,
+        "-1 Spot Occupied", "list-remove",
         "#EF4444", "#DC2626", "#FFFFFF", 178, 48);
     gtk_box_pack_start(GTK_BOX(heroButtons), state->agentSpotPlusBtn,
                        FALSE, FALSE, 0);
@@ -3990,18 +3836,20 @@ static GtkWidget *agent_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(resPanelTitle),
         "<span foreground='#1B2A4A' size='large' weight='bold'>"
         "Reservation Actions</span>");
-    gtk_misc_set_alignment(GTK_MISC(resPanelTitle), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(resPanelTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(resPanelTitle), 0.5);
     gtk_label_set_markup(GTK_LABEL(resPanelHint),
         "<span foreground='#475569'>Select a reservation in the list, "
         "then tap Approve or Reject.</span>");
     gtk_label_set_line_wrap(GTK_LABEL(resPanelHint), TRUE);
-    gtk_misc_set_alignment(GTK_MISC(resPanelHint), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(resPanelHint), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(resPanelHint), 0.5);
     gtk_widget_set_size_request(resPanelHint, 224, -1);
 
     approveBtn = make_agent_button(
-        "Approve", GTK_STOCK_YES, "#10B981", "#059669", "#FFFFFF", -1, 48);
+        "Approve", "object-select", "#10B981", "#059669", "#FFFFFF", -1, 48);
     rejectBtn = make_agent_button(
-        "Reject", GTK_STOCK_NO, "#EF4444", "#DC2626", "#FFFFFF", -1, 48);
+        "Reject", "window-close", "#EF4444", "#DC2626", "#FFFFFF", -1, 48);
 
     gtk_box_pack_start(GTK_BOX(resPanelBox), resPanelTitle, FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(resPanelBox), resPanelHint, FALSE, FALSE, 4);
@@ -4009,7 +3857,7 @@ static GtkWidget *agent_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(resPanelBox), rejectBtn, FALSE, FALSE, 4);
     resPanelCard = make_white_card(260, resPanelBox);
     gtk_box_pack_start(GTK_BOX(reservationsTab), resPanelCard, FALSE, FALSE, 0);
-    resTabLabel = make_stock_tab("Reservations", GTK_STOCK_INDEX);
+    resTabLabel = make_stock_tab("Reservations", "view-list");
     gtk_widget_show_all(resTabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), reservationsTab, resTabLabel);
 
@@ -4024,26 +3872,27 @@ static GtkWidget *agent_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(svcPanelTitle),
         "<span foreground='#1B2A4A' size='large' weight='bold'>"
         "Service Details</span>");
-    gtk_misc_set_alignment(GTK_MISC(svcPanelTitle), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(svcPanelTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(svcPanelTitle), 0.5);
     gtk_box_pack_start(GTK_BOX(svcPanelBox), svcPanelTitle, FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(svcPanelBox),
-                       agent_entry_row(GTK_STOCK_EDIT, "Service Name",
+                       agent_entry_row("document-edit", "Service Name",
                                        &state->agentServiceName),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(svcPanelBox),
-                       agent_entry_row(GTK_STOCK_PROPERTIES, "Description",
+                       agent_entry_row("document-properties", "Description",
                                        &state->agentServiceDescription),
                        FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(svcPanelBox),
-                       agent_entry_row(GTK_STOCK_APPLY, "Price (TND)",
+                       agent_entry_row("object-select", "Price (TND)",
                                        &state->agentServicePrice),
                        FALSE, FALSE, 2);
 
-    addSvcBtn = make_icon_button(GTK_STOCK_ADD, "Add Service");
-    editSvcBtn = make_icon_button(GTK_STOCK_EDIT, "Edit Selected Service");
-    toggleSvcBtn = make_icon_button(GTK_STOCK_REFRESH,
+    addSvcBtn = make_icon_button("list-add", "Add Service");
+    editSvcBtn = make_icon_button("document-edit", "Edit Selected Service");
+    toggleSvcBtn = make_icon_button("view-refresh",
                                     "Toggle Active / Inactive");
-    deleteSvcBtn = make_icon_button(GTK_STOCK_DELETE,
+    deleteSvcBtn = make_icon_button("edit-delete",
                                     "Delete Selected Service");
     style_action_button(addSvcBtn, "#10B981", "#059669", "#FFFFFF");
     style_action_button(editSvcBtn, "#1F5FBF", "#1D4ED8", "#FFFFFF");
@@ -4057,13 +3906,14 @@ static GtkWidget *agent_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(svcActions), editSvcBtn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(svcActions), toggleSvcBtn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(svcActions), deleteSvcBtn, FALSE, FALSE, 0);
-    gtk_container_add(GTK_CONTAINER(svcActionsAlign), svcActions);
-    gtk_box_pack_start(GTK_BOX(svcPanelBox), svcActionsAlign,
+    gtk_widget_set_halign(svcActions, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(svcActions, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(svcPanelBox), svcActions,
                        FALSE, FALSE, 8);
 
     svcPanelCard = make_white_card(260, svcPanelBox);
     gtk_box_pack_start(GTK_BOX(servicesTab), svcPanelCard, FALSE, FALSE, 0);
-    svcTabLabel = make_stock_tab("Services", GTK_STOCK_PREFERENCES);
+    svcTabLabel = make_stock_tab("Services", "preferences-system");
     gtk_widget_show_all(svcTabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), servicesTab, svcTabLabel);
 
@@ -4072,21 +3922,23 @@ static GtkWidget *agent_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(issueTitle),
         "<span foreground='#1B2A4A' size='x-large' weight='bold'>"
         "Report an Issue</span>");
-    gtk_misc_set_alignment(GTK_MISC(issueTitle), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(issueTitle), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(issueTitle), 0.5);
     gtk_label_set_markup(GTK_LABEL(issueSubtitle),
         "<span foreground='#475569'>"
         "Notify the administrator about a spot, gate, or customer issue."
         "</span>");
-    gtk_misc_set_alignment(GTK_MISC(issueSubtitle), 0.5, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(issueSubtitle), 0.5);
+    gtk_label_set_yalign(GTK_LABEL(issueSubtitle), 0.5);
     gtk_label_set_line_wrap(GTK_LABEL(issueSubtitle), TRUE);
     gtk_label_set_markup(GTK_LABEL(issueDescLabel),
         "<span foreground='#1B2A4A' weight='bold'>Issue Description</span>");
-    gtk_misc_set_alignment(GTK_MISC(issueDescLabel), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(issueDescLabel), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(issueDescLabel), 0.5);
 
     state->agentComplaintText = gtk_text_view_new();
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(state->agentComplaintText),
                                 GTK_WRAP_WORD);
-    gtk_widget_modify_base(state->agentComplaintText, GTK_STATE_NORMAL, &white);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(issueScroller),
                                    GTK_POLICY_AUTOMATIC,
                                    GTK_POLICY_AUTOMATIC);
@@ -4096,24 +3948,26 @@ static GtkWidget *agent_view(UiState *state)
     gtk_container_add(GTK_CONTAINER(issueDescFrame), issueScroller);
 
     sendReportBtn = make_agent_button(
-        "Send Report", GTK_STOCK_APPLY,
+        "Send Report", "object-select",
         "#1F5FBF", "#1D4ED8", "#FFFFFF", 220, 48);
-    gtk_container_add(GTK_CONTAINER(sendReportAlign), sendReportBtn);
 
     gtk_box_pack_start(GTK_BOX(issueCardBox), issueTitle, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(issueCardBox), issueSubtitle, FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(issueCardBox),
-                       agent_entry_row(GTK_STOCK_DIALOG_WARNING,
+                       agent_entry_row("dialog-warning",
                                        "Issue Subject",
                                        &state->agentComplaintSubject),
                        FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(issueCardBox), issueDescLabel, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(issueCardBox), issueDescFrame, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(issueCardBox), sendReportAlign, FALSE, FALSE, 6);
+    gtk_widget_set_halign(sendReportBtn, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(issueCardBox), sendReportBtn, FALSE, FALSE, 6);
 
     issueCard = make_white_card(460, issueCardBox);
-    gtk_container_add(GTK_CONTAINER(issueTab), issueCard);
-    issueTabLabel = make_stock_tab("Report Issue", GTK_STOCK_DIALOG_WARNING);
+    gtk_widget_set_halign(issueCard, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(issueCard, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(issueTab), issueCard, TRUE, TRUE, 0);
+    issueTabLabel = make_stock_tab("Report Issue", "dialog-warning");
     gtk_widget_show_all(issueTabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(tabs), issueTab, issueTabLabel);
 
@@ -4213,8 +4067,8 @@ static void pick_date_clicked(GtkWidget *widget, gpointer user_data)
         "Pick a Date",
         GTK_WINDOW(main_window),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        GTK_STOCK_OK, GTK_RESPONSE_OK,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+        "OK", GTK_RESPONSE_OK,
+        "Cancel", GTK_RESPONSE_CANCEL,
         NULL);
     gtk_window_set_position(GTK_WINDOW(dialog),
                             GTK_WIN_POS_CENTER_ON_PARENT);
@@ -4304,7 +4158,7 @@ static void citizen_parking_row_selected(GtkTreeSelection *selection,
         gtk_list_store_clear(GTK_LIST_STORE(
             gtk_combo_box_get_model(
                 GTK_COMBO_BOX(state->citizenService))));
-        gtk_combo_box_append_text(GTK_COMBO_BOX(state->citizenService),
+        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(state->citizenService),
                                   "No extra service");
         for (i = 0; i < state->data->serviceCount; ++i) {
             if (state->data->services[i].status == 1) {
@@ -4322,8 +4176,8 @@ static void citizen_parking_row_selected(GtkTreeSelection *selection,
                 snprintf(svcLabel, sizeof(svcLabel), "%s (%.2f TND)",
                          displayName,
                          (double)state->data->services[i].price);
-                gtk_combo_box_append_text(
-                    GTK_COMBO_BOX(state->citizenService), svcLabel);
+                gtk_combo_box_text_append_text(
+                    GTK_COMBO_BOX_TEXT(state->citizenService), svcLabel);
             }
         }
         gtk_combo_box_set_active(GTK_COMBO_BOX(state->citizenService),
@@ -4400,17 +4254,17 @@ static void cancel_reservation_clicked(GtkWidget *widget,
 static GtkWidget *citizen_view(UiState *state)
 {
     /* ---- outer shell ---- */
-    GtkWidget *box   = gtk_vbox_new(FALSE, 0);
+    GtkWidget *box   = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *inner = gtk_notebook_new();
     GtkWidget *tabLabel;
 
     /* ---- Tab 1: Find & Book ---- */
-    GtkWidget *findTab    = gtk_vbox_new(FALSE, 6);
-    GtkWidget *filterBar  = gtk_hbox_new(FALSE, 8);
-    GtkWidget *splitPane  = gtk_hpaned_new();
-    GtkWidget *leftSide   = gtk_vbox_new(FALSE, 4);
+    GtkWidget *findTab    = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    GtkWidget *filterBar  = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *splitPane  = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
+    GtkWidget *leftSide   = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     GtkWidget *bookCard;        /* 290px right panel */
-    GtkWidget *bookCardBox = gtk_vbox_new(FALSE, 8);
+    GtkWidget *bookCardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
 
     /* Booking card widgets */
     GtkWidget *bookTitle     = gtk_label_new(NULL);
@@ -4418,18 +4272,19 @@ static GtkWidget *citizen_view(UiState *state)
     GtkWidget *confirmBtn;
 
     /* ---- Tab 2: My Reservations ---- */
-    GtkWidget *resTab  = gtk_vbox_new(FALSE, 6);
+    GtkWidget *resTab  = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     GtkWidget *resActBar;
     GtkWidget *cancelBtn;
 
     /* ---- Tab 3: Reviews & Complaints ---- */
-    GtkWidget *feedTab      = gtk_hbox_new(TRUE, 14);
+    GtkWidget *feedTab      = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
+    gtk_box_set_homogeneous(GTK_BOX(feedTab), TRUE);
     GtkWidget *reviewCard;
-    GtkWidget *reviewCardBox = gtk_vbox_new(FALSE, 8);
+    GtkWidget *reviewCardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *reviewTitle   = gtk_label_new(NULL);
     GtkWidget *reviewBtn;
     GtkWidget *complaintCard;
-    GtkWidget *complaintCardBox = gtk_vbox_new(FALSE, 8);
+    GtkWidget *complaintCardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *complaintTitle   = gtk_label_new(NULL);
     GtkWidget *complaintBtn;
     GtkWidget *communityReviews;
@@ -4438,7 +4293,6 @@ static GtkWidget *citizen_view(UiState *state)
     GtkWidget    *tree;
     GtkTreeSelection *selection;
     GtkAdjustment *ratingAdj;
-    GdkColor white, slate;
     GtkWidget *scroller;
 
     /* Column title arrays */
@@ -4449,9 +4303,6 @@ static GtkWidget *citizen_view(UiState *state)
         "ID", "Parking", "Spot", "Date", "Time", "Total (TND)", "Status"
     };
     const char *reviewTitles[] = {"Rating", "Comment"};
-
-    gdk_color_parse("#FFFFFF", &white);
-    gdk_color_parse("#C5D3E6", &slate);
 
     gtk_container_set_border_width(GTK_CONTAINER(box), 0);
 
@@ -4481,7 +4332,7 @@ static GtkWidget *citizen_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(filterBar), state->citizenAvailable,
                        FALSE, FALSE, 2);
     {
-        GtkWidget *clearBtn = make_icon_button(GTK_STOCK_CLEAR,
+        GtkWidget *clearBtn = make_icon_button("edit-clear",
                                                "Clear filters");
         style_action_button(clearBtn, "#E2E8F0", "#CBD5E1", "#1B2A4A");
         g_signal_connect(clearBtn, "clicked",
@@ -4501,19 +4352,21 @@ static GtkWidget *citizen_view(UiState *state)
 
     /* Left: header row (title left, matched-badge right) + parkings table */
     {
-        GtkWidget *tableHeader = gtk_hbox_new(FALSE, 6);
+        GtkWidget *tableHeader = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
         GtkWidget *tableTitle  = gtk_label_new(NULL);
         GtkWidget *badgeLbl    = gtk_label_new(NULL);
         GtkWidget *spacer      = gtk_label_new("");
 
         gtk_label_set_markup(GTK_LABEL(tableTitle),
             "<span foreground='#1B2A4A' weight='bold'>Available Parkings</span>");
-        gtk_misc_set_alignment(GTK_MISC(tableTitle), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(tableTitle), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(tableTitle), 0.5);
 
         gtk_label_set_markup(GTK_LABEL(badgeLbl),
             "<span background='#E2E8F0' foreground='#475569'"
             " size='small'> — </span>");
-        gtk_misc_set_alignment(GTK_MISC(badgeLbl), 1.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(badgeLbl), 1.0);
+        gtk_label_set_yalign(GTK_LABEL(badgeLbl), 0.5);
         state->citizenSearchStatus = badgeLbl;
 
         gtk_box_pack_start(GTK_BOX(tableHeader), tableTitle,
@@ -4539,13 +4392,15 @@ static GtkWidget *citizen_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(bookTitle),
         "<span foreground='#1B2A4A' size='large' weight='bold'>"
         "Book a Spot</span>");
-    gtk_misc_set_alignment(GTK_MISC(bookTitle), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(bookTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(bookTitle), 0.5);
     gtk_box_pack_start(GTK_BOX(bookCardBox), bookTitle, FALSE, FALSE, 2);
 
     /* Selected parking display */
     gtk_label_set_markup(GTK_LABEL(selectedLabel),
         "<span foreground='#8A94A6'>No parking selected</span>");
-    gtk_misc_set_alignment(GTK_MISC(selectedLabel), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(selectedLabel), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(selectedLabel), 0.5);
     gtk_label_set_line_wrap(GTK_LABEL(selectedLabel), TRUE);
     gtk_widget_set_size_request(selectedLabel, 250, -1);
     gtk_box_pack_start(GTK_BOX(bookCardBox), selectedLabel,
@@ -4563,16 +4418,16 @@ static GtkWidget *citizen_view(UiState *state)
 
     /* Spot Number */
     gtk_box_pack_start(GTK_BOX(bookCardBox),
-                       admin_panel_entry_row(GTK_STOCK_INDEX,
+                       admin_panel_entry_row("view-list",
                                              "Spot Number (optional)",
                                              &state->citizenSpot),
                        FALSE, FALSE, 2);
 
     /* Date — display label + calendar picker button */
     {
-        GtkWidget *dateRow  = gtk_hbox_new(FALSE, 6);
-        GtkWidget *dateIcon = gtk_image_new_from_stock(
-            GTK_STOCK_INDEX, GTK_ICON_SIZE_BUTTON);
+        GtkWidget *dateRow  = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+        GtkWidget *dateIcon = gtk_image_new_from_icon_name(
+            "view-list", GTK_ICON_SIZE_BUTTON);
         GtkWidget *dateLabel = gtk_label_new(NULL);
         GtkWidget *calBtn;
         char todayBuf[16];
@@ -4586,7 +4441,8 @@ static GtkWidget *citizen_view(UiState *state)
                  "<span foreground='#1B2A4A' weight='bold'>%s</span>",
                  todayBuf);
         gtk_label_set_markup(GTK_LABEL(dateLabel), todayMarkup);
-        gtk_misc_set_alignment(GTK_MISC(dateLabel), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(dateLabel), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(dateLabel), 0.5);
 
         /* Store today as the initial "parky-date" value */
         g_object_set_data_full(G_OBJECT(dateLabel), "parky-date",
@@ -4595,7 +4451,7 @@ static GtkWidget *citizen_view(UiState *state)
 
         calBtn = gtk_button_new();
         gtk_container_add(GTK_CONTAINER(calBtn),
-            gtk_image_new_from_stock(GTK_STOCK_INDEX,
+            gtk_image_new_from_icon_name("view-list",
                                      GTK_ICON_SIZE_BUTTON));
         gtk_widget_set_size_request(calBtn, 32, 32);
         gtk_widget_set_tooltip_text(calBtn, "Pick Date");
@@ -4614,9 +4470,9 @@ static GtkWidget *citizen_view(UiState *state)
 
     /* Time — clock icon + hour spin + ":" + minute spin */
     {
-        GtkWidget *timeRow   = gtk_hbox_new(FALSE, 4);
-        GtkWidget *timeIcon  = gtk_image_new_from_stock(
-            GTK_STOCK_EXECUTE, GTK_ICON_SIZE_BUTTON);
+        GtkWidget *timeRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+        GtkWidget *timeIcon  = gtk_image_new_from_icon_name(
+            "system-run", GTK_ICON_SIZE_BUTTON);
         GtkAdjustment *hourAdj = GTK_ADJUSTMENT(
             gtk_adjustment_new(8.0, 0.0, 23.0, 1.0, 1.0, 0.0));
         GtkAdjustment *minAdj  = GTK_ADJUSTMENT(
@@ -4655,11 +4511,12 @@ static GtkWidget *citizen_view(UiState *state)
         gtk_label_set_markup(GTK_LABEL(svcLbl),
             "<span foreground='#475569' size='small'"
             " weight='bold'>Extra Service</span>");
-        gtk_misc_set_alignment(GTK_MISC(svcLbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(svcLbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(svcLbl), 0.5);
         gtk_box_pack_start(GTK_BOX(bookCardBox), svcLbl, FALSE, FALSE, 2);
     }
-    state->citizenService = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(state->citizenService),
+    state->citizenService = gtk_combo_box_text_new();
+    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(state->citizenService),
                               "No extra service");
     gtk_combo_box_set_active(GTK_COMBO_BOX(state->citizenService), 0);
     gtk_widget_set_size_request(state->citizenService, -1, 32);
@@ -4671,13 +4528,14 @@ static GtkWidget *citizen_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(state->tariff),
         "<span foreground='#287A4D' weight='bold'>"
         "Estimated Tariff: 2.00 TND</span>");
-    gtk_misc_set_alignment(GTK_MISC(state->tariff), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(state->tariff), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(state->tariff), 0.5);
     gtk_box_pack_start(GTK_BOX(bookCardBox), state->tariff,
                        FALSE, FALSE, 4);
 
     /* Confirm Booking button */
     confirmBtn = make_admin_action_button(
-        "Confirm Booking", GTK_STOCK_APPLY,
+        "Confirm Booking", "object-select",
         "#287A4D", "#1A5C38", "#FFFFFF");
     gtk_widget_set_size_request(confirmBtn, -1, 40);
     gtk_box_pack_start(GTK_BOX(bookCardBox), confirmBtn,
@@ -4709,16 +4567,15 @@ static GtkWidget *citizen_view(UiState *state)
                        TRUE, TRUE, 0);
 
     /* Cancel action bar */
-    resActBar  = gtk_hbox_new(FALSE, 8);
+    resActBar  = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     cancelBtn  = make_admin_action_button(
-        "Cancel Reservation", GTK_STOCK_CANCEL,
+        "Cancel Reservation", "process-stop",
         "#B33A3A", "#8B2929", "#FFFFFF");
     gtk_widget_set_size_request(cancelBtn, 200, 36);
     state->citizenCancelBtn = cancelBtn;
     {
-        GtkWidget *resActAlign = gtk_alignment_new(0.0, 0.5, 0.0, 0.0);
-        gtk_container_add(GTK_CONTAINER(resActAlign), cancelBtn);
-        gtk_box_pack_start(GTK_BOX(resActBar), resActAlign,
+        gtk_widget_set_halign(cancelBtn, GTK_ALIGN_START);
+        gtk_box_pack_start(GTK_BOX(resActBar), cancelBtn,
                            FALSE, FALSE, 0);
         {
             GtkWidget *hint = gtk_label_new(NULL);
@@ -4742,7 +4599,8 @@ static GtkWidget *citizen_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(reviewTitle),
         "<span foreground='#1B2A4A' size='large' weight='bold'>"
         "Submit a Review</span>");
-    gtk_misc_set_alignment(GTK_MISC(reviewTitle), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(reviewTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(reviewTitle), 0.5);
     gtk_box_pack_start(GTK_BOX(reviewCardBox), reviewTitle,
                        FALSE, FALSE, 2);
 
@@ -4752,18 +4610,19 @@ static GtkWidget *citizen_view(UiState *state)
         gtk_label_set_markup(GTK_LABEL(pickLbl),
             "<span foreground='#475569' size='small'"
             " weight='bold'>Select Parking</span>");
-        gtk_misc_set_alignment(GTK_MISC(pickLbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(pickLbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(pickLbl), 0.5);
         gtk_box_pack_start(GTK_BOX(reviewCardBox), pickLbl,
                            FALSE, FALSE, 2);
     }
-    state->reviewParkingCombo = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(state->reviewParkingCombo),
+    state->reviewParkingCombo = gtk_combo_box_text_new();
+    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(state->reviewParkingCombo),
                               "Select a parking...");
     {
         int pi;
         for (pi = 0; pi < state->data->parkingCount; ++pi)
-            gtk_combo_box_append_text(
-                GTK_COMBO_BOX(state->reviewParkingCombo),
+            gtk_combo_box_text_append_text(
+                GTK_COMBO_BOX_TEXT(state->reviewParkingCombo),
                 state->data->parkings[pi].name);
     }
     gtk_combo_box_set_active(GTK_COMBO_BOX(state->reviewParkingCombo), 0);
@@ -4777,7 +4636,8 @@ static GtkWidget *citizen_view(UiState *state)
         gtk_label_set_markup(GTK_LABEL(ratLbl),
             "<span foreground='#475569' size='small'"
             " weight='bold'>Rating (1–5)</span>");
-        gtk_misc_set_alignment(GTK_MISC(ratLbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(ratLbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(ratLbl), 0.5);
         gtk_box_pack_start(GTK_BOX(reviewCardBox), ratLbl,
                            FALSE, FALSE, 2);
     }
@@ -4793,14 +4653,14 @@ static GtkWidget *citizen_view(UiState *state)
         gtk_label_set_markup(GTK_LABEL(comLbl),
             "<span foreground='#475569' size='small'"
             " weight='bold'>Comment</span>");
-        gtk_misc_set_alignment(GTK_MISC(comLbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(comLbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(comLbl), 0.5);
         gtk_box_pack_start(GTK_BOX(reviewCardBox), comLbl,
                            FALSE, FALSE, 2);
     }
     state->reviewComment = gtk_text_view_new();
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(state->reviewComment),
                                 GTK_WRAP_WORD);
-    gtk_widget_modify_base(state->reviewComment, GTK_STATE_NORMAL, &white);
     scroller = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroller),
                                    GTK_POLICY_AUTOMATIC,
@@ -4813,13 +4673,12 @@ static GtkWidget *citizen_view(UiState *state)
                        TRUE, TRUE, 2);
 
     reviewBtn = make_admin_action_button(
-        "Submit Review", GTK_STOCK_EDIT,
+        "Submit Review", "document-edit",
         "#1F5FBF", "#174AA0", "#FFFFFF");
     gtk_widget_set_size_request(reviewBtn, -1, 36);
     {
-        GtkWidget *revAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-        gtk_container_add(GTK_CONTAINER(revAlign), reviewBtn);
-        gtk_box_pack_start(GTK_BOX(reviewCardBox), revAlign,
+        gtk_widget_set_halign(reviewBtn, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(reviewCardBox), reviewBtn,
                            FALSE, FALSE, 6);
     }
     reviewCard = make_admin_panel_card(reviewCardBox, -1);
@@ -4830,12 +4689,13 @@ static GtkWidget *citizen_view(UiState *state)
     gtk_label_set_markup(GTK_LABEL(complaintTitle),
         "<span foreground='#1B2A4A' size='large' weight='bold'>"
         "Report a Complaint</span>");
-    gtk_misc_set_alignment(GTK_MISC(complaintTitle), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(complaintTitle), 0.0);
+    gtk_label_set_yalign(GTK_LABEL(complaintTitle), 0.5);
     gtk_box_pack_start(GTK_BOX(complaintCardBox), complaintTitle,
                        FALSE, FALSE, 2);
 
     gtk_box_pack_start(GTK_BOX(complaintCardBox),
-                       admin_panel_entry_row(GTK_STOCK_DIALOG_WARNING,
+                       admin_panel_entry_row("dialog-warning",
                                              "Subject",
                                              &state->complaintSubject),
                        FALSE, FALSE, 2);
@@ -4845,14 +4705,14 @@ static GtkWidget *citizen_view(UiState *state)
         gtk_label_set_markup(GTK_LABEL(descLbl),
             "<span foreground='#475569' size='small'"
             " weight='bold'>Description</span>");
-        gtk_misc_set_alignment(GTK_MISC(descLbl), 0.0, 0.5);
+        gtk_label_set_xalign(GTK_LABEL(descLbl), 0.0);
+        gtk_label_set_yalign(GTK_LABEL(descLbl), 0.5);
         gtk_box_pack_start(GTK_BOX(complaintCardBox), descLbl,
                            FALSE, FALSE, 2);
     }
     state->complaintText = gtk_text_view_new();
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(state->complaintText),
                                 GTK_WRAP_WORD);
-    gtk_widget_modify_base(state->complaintText, GTK_STATE_NORMAL, &white);
     {
         GtkWidget *cmpScroller = gtk_scrolled_window_new(NULL, NULL);
         gtk_scrolled_window_set_policy(
@@ -4866,13 +4726,12 @@ static GtkWidget *citizen_view(UiState *state)
     }
 
     complaintBtn = make_admin_action_button(
-        "Submit Complaint", GTK_STOCK_DIALOG_WARNING,
+        "Submit Complaint", "dialog-warning",
         "#B33A3A", "#8B2929", "#FFFFFF");
     gtk_widget_set_size_request(complaintBtn, -1, 36);
     {
-        GtkWidget *cmpAlign = gtk_alignment_new(0.5, 0.5, 0.0, 0.0);
-        gtk_container_add(GTK_CONTAINER(cmpAlign), complaintBtn);
-        gtk_box_pack_start(GTK_BOX(complaintCardBox), cmpAlign,
+        gtk_widget_set_halign(complaintBtn, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(complaintCardBox), complaintBtn,
                            FALSE, FALSE, 6);
     }
     complaintCard = make_admin_panel_card(complaintCardBox, -1);
@@ -4888,15 +4747,15 @@ static GtkWidget *citizen_view(UiState *state)
     /* ================================================================
        Assemble notebook — 3 tabs, all with gtk_widget_show_all labels
        ================================================================ */
-    tabLabel = make_stock_tab("Find & Book", GTK_STOCK_FIND);
+    tabLabel = make_stock_tab("Find & Book", "edit-find");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(inner), findTab, tabLabel);
 
-    tabLabel = make_stock_tab("My Reservations", GTK_STOCK_APPLY);
+    tabLabel = make_stock_tab("My Reservations", "object-select");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(inner), resTab, tabLabel);
 
-    tabLabel = make_stock_tab("Reviews & Complaints", GTK_STOCK_EDIT);
+    tabLabel = make_stock_tab("Reviews & Complaints", "document-edit");
     gtk_widget_show_all(tabLabel);
     gtk_notebook_append_page(GTK_NOTEBOOK(inner), feedTab, tabLabel);
 
@@ -4957,33 +4816,34 @@ int ui_run(ParkyData *data, int argc, char **argv)
     gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
                              login_view(&state),
                              make_stock_tab("Login",
-                                            GTK_STOCK_DIALOG_AUTHENTICATION));
+                                            "dialog-password"));
     gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
                              admin_view(&state),
                              make_stock_tab("Admin",
-                                            GTK_STOCK_DIALOG_AUTHENTICATION));
+                                            "dialog-password"));
     gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
                              agent_view(&state),
-                             make_stock_tab("Agent", GTK_STOCK_EDIT));
+                             make_stock_tab("Agent", "document-edit"));
     gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
                              citizen_view(&state),
                              make_stock_tab("Citizen",
-                                            GTK_STOCK_DIALOG_AUTHENTICATION));
+                                            "dialog-password"));
     gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
                              signup_view(&state),
                              make_stock_tab("Sign Up",
-                                            GTK_STOCK_ADD));
+                                            "list-add"));
 
     state.status = gtk_statusbar_new();
     {
-        GtkWidget *root = gtk_vbox_new(FALSE, 0);
+        GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
         gtk_box_pack_start(GTK_BOX(root), state.notebook, TRUE, TRUE, 0);
         gtk_box_pack_start(GTK_BOX(root), state.status, FALSE, FALSE, 0);
         gtk_container_add(GTK_CONTAINER(window), root);
         state.root = root;
     }
 
-    apply_light_theme(window);
+    gtk_widget_set_name(window, "parky-window");
+    load_parky_css();
     gtk_widget_show_all(window);
     set_status(&state, "Parky ready");
     gtk_main();

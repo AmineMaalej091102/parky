@@ -1,5 +1,5 @@
-- **Active Release:** v3.0.0 — Lot V3.1 complete (build environment modernization).
-- **Dockerfile:** Now ubuntu:22.04 with build-essential, pkg-config, libgtk-3-dev, cppcheck, python3; removed Glade 2.12.2 source build and legacy GTK+ 2 packages.
-- **Makefile:** GUI target builds against pkg-config gtk+-3.0 (-std=c99 -Wall -Wextra); make test and make bench remain fully headless with no GTK dependency.
-- **CI/CD (Jenkinsfile):** Unchanged — docker build, strict-warning compile, headless test/bench, cppcheck + SonarQube quality gate all work with the new image.
-- **Next:** v3.0.0 UI migration steps and README refresh for the Ubuntu 22.04 + GTK+ 3 baseline.
+- **Active Release:** v3.0.0 — Lot V3.2 complete (GTK+ 3 UI migration).
+- **ui.c:** All GTK+ 2 APIs migrated: gtk_box_new orientations, gtk_grid, GtkComboBoxText, native gtk_entry_set_placeholder_text (focus-in/out placeholder hack deleted), themed icon names, gtk_paned_new, label xalign/yalign.
+- **Styling:** All gtk_widget_modify_* replaced by an embedded GtkCssProvider stylesheet (slate window, navy header, white cards, KPI pills, styled buttons, strength-bar classes) added via gtk_style_context_add_provider_for_screen.
+- **Features preserved:** 1180x740 window, auth + strength meter, Admin 5 tabs / Agent 3 tabs / Citizen 3 tabs with 2s realtime timers, TND tariff, hidden ID columns.
+- **Verified:** make, make test, make bench inside the ubuntu:22.04 image with zero warnings under -Wall -Wextra; GUI boots under Xvfb.
