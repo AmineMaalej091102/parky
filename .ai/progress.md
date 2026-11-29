@@ -1,5 +1,5 @@
-- **Active Release:** v3.0.0 — Lot V3.2 complete (GTK+ 3 UI migration).
-- **ui.c:** All GTK+ 2 APIs migrated: gtk_box_new orientations, gtk_grid, GtkComboBoxText, native gtk_entry_set_placeholder_text (focus-in/out placeholder hack deleted), themed icon names, gtk_paned_new, label xalign/yalign.
-- **Styling:** All gtk_widget_modify_* replaced by an embedded GtkCssProvider stylesheet (slate window, navy header, white cards, KPI pills, styled buttons, strength-bar classes) added via gtk_style_context_add_provider_for_screen.
-- **Features preserved:** 1180x740 window, auth + strength meter, Admin 5 tabs / Agent 3 tabs / Citizen 3 tabs with 2s realtime timers, TND tariff, hidden ID columns.
-- **Verified:** make, make test, make bench inside the ubuntu:22.04 image with zero warnings under -Wall -Wextra; GUI boots under Xvfb.
+- **Active Release:** v3.0.0 — Lot V3.3 complete (Cairo chart, CSV/HTML exports, Adwaita icons).
+- **Dockerfile:** Added adwaita-icon-theme so GTK+ 3 named icons (document-save, document-print, etc.) render in the minimal image.
+- **ui.c (Admin):** Native Cairo bar chart (170px GtkDrawingArea, "draw" signal) comparing Occupancy % (#10B981) and Revenue TND (#1B2A4A) per parking; Export CSV button (document-save) writes parky_occupancy_report.csv via a SAVE file chooser.
+- **ui.c (Citizen):** Export Receipt (HTML) button (document-print) beside Cancel Reservation writes a styled self-contained parky_receipt.html invoice (PARKY header, spot, date/time, extra service, total TND, status).
+- **Verified:** make, make test (22/22), make bench with zero warnings under -Wall -Wextra -std=c99; chart redraws on the 2s admin timer.

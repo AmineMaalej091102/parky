@@ -27,6 +27,7 @@ typedef struct {
     GtkWidget *adminParkings;
     GtkWidget *adminComplaints;
     GtkWidget *adminOccupancy;
+    GtkWidget *adminChart;           /* Cairo bar chart (Overview tab) */
     GtkWidget *adminTotalUsers;
     GtkWidget *adminTotalParkings;
     GtkWidget *adminParkingAgents;
@@ -1089,6 +1090,9 @@ static void refresh_admin_tables(UiState *state)
                                4, agentName, -1);
         }
     }
+
+    if (state->adminChart != NULL)
+        gtk_widget_queue_draw(state->adminChart);
 }
 
 static void format_display_text(char *dst, size_t size, const char *src)
@@ -3203,6 +3207,468 @@ static GtkWidget *make_admin_action_button(const char *labelText,
     return button;
 }
 
+/* ---------------------------------------------------------------------
+   Admin analytics: native Cairo bar chart + CSV report export
+   --------------------------------------------------------------------- */
+
+/* "draw" handler for the Overview chart: one grouped bar pair per
+   parking comparing Occupancy % (emerald) and Revenue in TND (navy). */
+static gboolean draw_occupancy_chart(GtkWidget *widget, cairo_t *cr,
+                                     gpointer user_data)
+{
+    UiState *state = (UiState *)user_data;
+    int width = gtk_widget_get_allocated_width(widget);
+    int height = gtk_widget_get_allocated_height(widget);
+    const double left = 48.0, right = 12.0, top = 30.0, bottom = 32.0;
+    double plotW = (double)width - left - right;
+    double plotH = (double)height - top - bottom;
+    double maxRevenue = 1.0;
+    cairo_text_extents_t te;
+    int i, n;
+
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_paint(cr);
+    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL,
+                           CAIRO_FONT_WEIGHT_NORMAL);
+    if (plotW <= 10.0 || plotH <= 10.0)
+        return FALSE;
+
+    n = state->data->parkingCount;
+    if (n <= 0) {
+        cairo_set_font_size(cr, 12);
+        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+        cairo_text_extents(cr, "No parking data to chart.", &te);
+        cairo_move_to(cr, (width - te.width) / 2.0,
+                      (height + te.height) / 2.0);
+        cairo_show_text(cr, "No parking data to chart.");
+        return FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        double revenue = (double)(state->data->parkings[i].totalSpots -
+                                  state->data->parkings[i].availableSpots) *
+                         2.0;
+        if (revenue > maxRevenue)
+            maxRevenue = revenue;
+    }
+
+    /* Horizontal gridlines with percentage labels */
+    cairo_set_font_size(cr, 9);
+    for (i = 0; i <= 4; ++i) {
+        double y = top + plotH - plotH * (double)i / 4.0;
+        char label[16];
+        cairo_set_source_rgb(cr, 0.886, 0.910, 0.941);
+        cairo_set_line_width(cr, 1.0);
+        cairo_move_to(cr, left, y);
+        cairo_line_to(cr, left + plotW, y);
+        cairo_stroke(cr);
+        snprintf(label, sizeof(label), "%d%%", i * 25);
+        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+        cairo_text_extents(cr, label, &te);
+        cairo_move_to(cr, left - te.width - 6.0, y + te.height / 2.0);
+        cairo_show_text(cr, label);
+    }
+
+    /* Grouped bars: occupancy % (emerald) and revenue (navy) */
+    {
+        double groupW = plotW / (double)n;
+        double barW = groupW * 0.30;
+        double baseY = top + plotH;
+
+        if (barW > 14.0) barW = 14.0;
+        if (barW * 2.0 + 6.0 > groupW)
+            barW = (groupW - 6.0) / 2.0;
+        if (barW < 1.5) barW = 1.5;
+
+        for (i = 0; i < n; ++i) {
+            const Parking *p = &state->data->parkings[i];
+            int occupied = p->totalSpots - p->availableSpots;
+            double pct = p->totalSpots > 0 ?
+                         ((double)occupied / (double)p->totalSpots) * 100.0 :
+                         0.0;
+            double revenue = (double)occupied * 2.0;
+            double x0 = left + (double)i * groupW +
+                        (groupW - (barW * 2.0 + 6.0)) / 2.0;
+            double pctH = plotH * pct / 100.0;
+            double revH = plotH * revenue / maxRevenue;
+            char displayName[PARKY_NAME_LENGTH];
+            char valueText[32];
+
+            if (x0 < left)
+                x0 = left;
+            cairo_set_source_rgb(cr, 0.063, 0.725, 0.506);
+            cairo_rectangle(cr, x0, baseY - pctH, barW, pctH);
+            cairo_fill(cr);
+            cairo_set_source_rgb(cr, 0.106, 0.165, 0.290);
+            cairo_rectangle(cr, x0 + barW + 6.0, baseY - revH, barW, revH);
+            cairo_fill(cr);
+
+            cairo_set_font_size(cr, 9);
+            if (n <= 10) {
+                /* Value labels only when bars stay readable */
+                cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+                snprintf(valueText, sizeof(valueText), "%.0f%%", pct);
+                cairo_text_extents(cr, valueText, &te);
+                cairo_move_to(cr, x0 + (barW - te.width) / 2.0,
+                              baseY - pctH - 3.0);
+                cairo_show_text(cr, valueText);
+                snprintf(valueText, sizeof(valueText), "%.0f", revenue);
+                cairo_text_extents(cr, valueText, &te);
+                cairo_move_to(cr, x0 + barW + 6.0 + (barW - te.width) / 2.0,
+                              baseY - revH - 3.0);
+                cairo_show_text(cr, valueText);
+            }
+
+            format_display_text(displayName, sizeof(displayName), p->name);
+            if (strlen(displayName) > 14) {
+                strcpy(displayName + 11, "...");
+            }
+            cairo_text_extents(cr, displayName, &te);
+            cairo_move_to(cr,
+                          left + (double)i * groupW +
+                          (groupW - te.width) / 2.0,
+                          baseY + te.height + 6.0);
+            cairo_show_text(cr, displayName);
+        }
+        /* Baseline axis */
+        cairo_set_source_rgb(cr, 0.475, 0.545, 0.573);
+        cairo_set_line_width(cr, 1.0);
+        cairo_move_to(cr, left, baseY);
+        cairo_line_to(cr, left + plotW, baseY);
+        cairo_stroke(cr);
+    }
+
+    /* Legend */
+    {
+        double lx = left;
+        double ly = 12.0;
+        cairo_set_font_size(cr, 10);
+        cairo_set_source_rgb(cr, 0.063, 0.725, 0.506);
+        cairo_rectangle(cr, lx, ly - 8.0, 10.0, 10.0);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+        cairo_move_to(cr, lx + 14.0, ly);
+        cairo_show_text(cr, "Occupancy %");
+        cairo_text_extents(cr, "Occupancy %", &te);
+        lx += 14.0 + te.width + 18.0;
+        cairo_set_source_rgb(cr, 0.106, 0.165, 0.290);
+        cairo_rectangle(cr, lx, ly - 8.0, 10.0, 10.0);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+        cairo_move_to(cr, lx + 14.0, ly);
+        cairo_show_text(cr, "Revenue (TND)");
+    }
+    return FALSE;
+}
+
+/* Writes one text field wrapped in double quotes, doubling any embedded
+   quotes so the value stays a single valid CSV field. */
+static void write_csv_field(FILE *fp, const char *text)
+{
+    fputc('"', fp);
+    for (; *text != '\0'; ++text) {
+        if (*text == '"')
+            fputc('"', fp);
+        fputc(*text, fp);
+    }
+    fputc('"', fp);
+}
+
+static void export_csv_clicked(GtkWidget *widget, gpointer user_data)
+{
+    UiState *state = (UiState *)user_data;
+    GtkWidget *dialog;
+    gchar *filename = NULL;
+    FILE *fp;
+    int i;
+    (void)widget;
+
+    dialog = gtk_file_chooser_dialog_new(
+        "Export Occupancy Report (CSV)",
+        GTK_WINDOW(main_window),
+        GTK_FILE_CHOOSER_ACTION_SAVE,
+        "Cancel", GTK_RESPONSE_CANCEL,
+        "Save", GTK_RESPONSE_ACCEPT,
+        NULL);
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
+    gtk_file_chooser_set_do_overwrite_confirmation(
+        GTK_FILE_CHOOSER(dialog), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog),
+                                      "parky_occupancy_report.csv");
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT)
+        filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+    gtk_widget_destroy(dialog);
+    if (filename == NULL)
+        return;
+
+    fp = fopen(filename, "w");
+    if (fp == NULL) {
+        show_dialog(NULL, GTK_MESSAGE_ERROR, "Export failed",
+                    "PARKY could not write the CSV report file.");
+        g_free(filename);
+        return;
+    }
+    fprintf(fp, "Name,Zone,Capacity,Occupied,Available,"
+                "Occupancy %%,Hourly Rate (TND),Revenue (TND),"
+                "Assigned Agent\n");
+    for (i = 0; i < state->data->parkingCount; ++i) {
+        const Parking *p = &state->data->parkings[i];
+        const char *agentName = "Unassigned";
+        int occupied = p->totalSpots - p->availableSpots;
+        double rate = p->totalSpots > 0 ?
+                      ((double)occupied / (double)p->totalSpots) * 100.0 : 0.0;
+        int j;
+        for (j = 0; j < state->data->userCount; ++j) {
+            if (state->data->users[j].role == USER_AGENT &&
+                state->data->users[j].assignedParkingId == p->id) {
+                agentName = state->data->users[j].name;
+                break;
+            }
+        }
+        write_csv_field(fp, p->name);
+        fputc(',', fp);
+        write_csv_field(fp, p->address);
+        fprintf(fp, ",%d,%d,%d,%.1f,%.2f,%.2f,", p->totalSpots, occupied,
+                p->availableSpots, rate, 2.0, occupied * 2.0);
+        write_csv_field(fp, agentName);
+        fputc('\n', fp);
+    }
+    fclose(fp);
+    show_dialog(NULL, GTK_MESSAGE_INFO, "Report exported",
+                "The occupancy report was saved as a CSV file.");
+    g_free(filename);
+}
+
+/* ---------------------------------------------------------------------
+   Citizen printable HTML receipt export
+   --------------------------------------------------------------------- */
+
+static void write_html_escaped(FILE *fp, const char *text)
+{
+    for (; *text != '\0'; ++text) {
+        switch (*text) {
+        case '&':  fputs("&amp;", fp);  break;
+        case '<':  fputs("&lt;", fp);   break;
+        case '>':  fputs("&gt;", fp);   break;
+        case '"':  fputs("&quot;", fp); break;
+        default:   fputc(*text, fp);    break;
+        }
+    }
+}
+
+static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
+{
+    UiState *state = (UiState *)user_data;
+    int reservationId = tree_selected_first_id(state,
+                                               state->citizenReservations);
+    const Reservation *reservation = NULL;
+    const char *citizenName = "Unknown";
+    const char *parkingName = "Unknown";
+    const char *statusText = "Pending";
+    const char *statusClass = "pending";
+    char spotText[32];
+    char dateText[PARKY_NAME_LENGTH];
+    char timeText[PARKY_NAME_LENGTH];
+    char extraServiceText[PARKY_NAME_LENGTH];
+    char totalText[32];
+    double total = 0.0;
+    GtkWidget *dialog;
+    gchar *filename = NULL;
+    FILE *fp;
+    int i;
+    (void)widget;
+
+    if (reservationId <= 0) {
+        show_message(state, GTK_MESSAGE_WARNING, "No reservation selected",
+                     "Select a reservation from the list first.");
+        return;
+    }
+    for (i = 0; i < state->data->reservationCount; ++i) {
+        if (state->data->reservations[i].id == reservationId &&
+            state->data->reservations[i].citizenId == state->activeUserId) {
+            reservation = &state->data->reservations[i];
+            break;
+        }
+    }
+    if (reservation == NULL) {
+        show_message(state, GTK_MESSAGE_ERROR, "Reservation not found",
+                     "The selected reservation is no longer available.");
+        return;
+    }
+    for (i = 0; i < state->data->userCount; ++i) {
+        if (state->data->users[i].id == reservation->citizenId) {
+            citizenName = state->data->users[i].name;
+            break;
+        }
+    }
+    for (i = 0; i < state->data->parkingCount; ++i) {
+        if (state->data->parkings[i].id == reservation->parkingId) {
+            parkingName = state->data->parkings[i].name;
+            break;
+        }
+    }
+    if (reservation->spotNumber > 0)
+        snprintf(spotText, sizeof(spotText), "Spot #%d",
+                 reservation->spotNumber);
+    else
+        snprintf(spotText, sizeof(spotText), "Standard Spot");
+
+    /* Service bookings carry the service id inside the time field */
+    if (strncmp(reservation->time, "service-", 8) == 0) {
+        int serviceId = atoi(reservation->time + 8);
+        snprintf(dateText, sizeof(dateText), "%s",
+                 strcmp(reservation->date, "service") == 0 ?
+                 "On-Demand" : reservation->date);
+        snprintf(timeText, sizeof(timeText), "-");
+        snprintf(extraServiceText, sizeof(extraServiceText),
+                 "Service #%d", serviceId);
+        for (i = 0; i < state->data->serviceCount; ++i) {
+            if (state->data->services[i].id == serviceId) {
+                format_display_text(extraServiceText,
+                                    sizeof(extraServiceText),
+                                    state->data->services[i].name);
+                total = (double)state->data->services[i].price;
+                break;
+            }
+        }
+    } else {
+        snprintf(dateText, sizeof(dateText), "%s", reservation->date);
+        snprintf(timeText, sizeof(timeText), "%s", reservation->time);
+        snprintf(extraServiceText, sizeof(extraServiceText), "None");
+        total = citoyen_compute_billing(state->data,
+                                        reservation->parkingId, 0, 1);
+    }
+    snprintf(totalText, sizeof(totalText), "%.2f TND", total);
+    if (reservation->status == RESERVATION_APPROVED) {
+        statusText = "Approved";
+        statusClass = "approved";
+    } else if (reservation->status == RESERVATION_REJECTED) {
+        statusText = "Rejected";
+        statusClass = "rejected";
+    } else if (reservation->status == 3) {
+        statusText = "Completed";
+        statusClass = "completed";
+    }
+
+    dialog = gtk_file_chooser_dialog_new(
+        "Export Receipt (HTML)",
+        GTK_WINDOW(main_window),
+        GTK_FILE_CHOOSER_ACTION_SAVE,
+        "Cancel", GTK_RESPONSE_CANCEL,
+        "Save", GTK_RESPONSE_ACCEPT,
+        NULL);
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
+    gtk_file_chooser_set_do_overwrite_confirmation(
+        GTK_FILE_CHOOSER(dialog), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog),
+                                      "parky_receipt.html");
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT)
+        filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+    gtk_widget_destroy(dialog);
+    if (filename == NULL)
+        return;
+
+    fp = fopen(filename, "w");
+    if (fp == NULL) {
+        show_dialog(NULL, GTK_MESSAGE_ERROR, "Export failed",
+                    "PARKY could not write the receipt file.");
+        g_free(filename);
+        return;
+    }
+    fprintf(fp,
+        "<!DOCTYPE html>\n"
+        "<html lang=\"en\">\n"
+        "<head>\n"
+        "<meta charset=\"utf-8\">\n"
+        "<title>PARKY Receipt - Reservation #%d</title>\n"
+        "<style>\n"
+        "body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0;\n"
+        "       background: #F4F7FB; color: #1B2A4A; }\n"
+        ".sheet { max-width: 640px; margin: 24px auto; background: #FFFFFF;\n"
+        "         border-radius: 8px; overflow: hidden;\n"
+        "         box-shadow: 0 2px 8px rgba(27,42,74,0.15); }\n"
+        ".banner { background: #1B2A4A; color: #FFFFFF; padding: 24px 32px; }\n"
+        ".banner h1 { margin: 0; font-size: 28px; letter-spacing: 2px; }\n"
+        ".banner p { margin: 4px 0 0; color: #E5EAF3; font-size: 13px; }\n"
+        ".body { padding: 24px 32px; }\n"
+        ".body h2 { font-size: 16px; border-bottom: 2px solid #C5D3E6;\n"
+        "           padding-bottom: 8px; }\n"
+        "table { width: 100%%; border-collapse: collapse; }\n"
+        "td { padding: 8px 0; border-bottom: 1px solid #E2E8F0;\n"
+        "     font-size: 14px; }\n"
+        "td.label { color: #475569; width: 40%%; }\n"
+        ".total td { font-size: 16px; font-weight: bold;\n"
+        "            border-top: 2px solid #1B2A4A; border-bottom: none;\n"
+        "            padding-top: 12px; }\n"
+        ".status { display: inline-block; padding: 2px 12px;\n"
+        "          border-radius: 12px; color: #FFFFFF; font-size: 12px;\n"
+        "          font-weight: bold; }\n"
+        ".status.approved { background: #10B981; }\n"
+        ".status.completed { background: #1F5FBF; }\n"
+        ".status.pending { background: #D97706; }\n"
+        ".status.rejected { background: #EF4444; }\n"
+        ".footer { text-align: center; color: #8A94A6; font-size: 12px;\n"
+        "          padding: 16px; border-top: 1px solid #E2E8F0; }\n"
+        "@media print { body { background: #FFFFFF; }\n"
+        "                .sheet { box-shadow: none; margin: 0; } }\n"
+        "</style>\n"
+        "</head>\n"
+        "<body>\n"
+        "<div class=\"sheet\">\n"
+        "<div class=\"banner\">\n"
+        "  <h1>PARKY</h1>\n"
+        "  <p>Smart Parking and Urban Mobility Management</p>\n"
+        "</div>\n"
+        "<div class=\"body\">\n"
+        "  <h2>Reservation Receipt #%d</h2>\n"
+        "  <table>\n"
+        "    <tr><td class=\"label\">Citizen</td><td>", reservation->id,
+        reservation->id);
+    write_html_escaped(fp, citizenName);
+    fprintf(fp, "</td></tr>\n"
+                "    <tr><td class=\"label\">Parking</td><td>");
+    write_html_escaped(fp, parkingName);
+    fprintf(fp, "</td></tr>\n"
+                "    <tr><td class=\"label\">Spot</td><td>");
+    write_html_escaped(fp, spotText);
+    fprintf(fp, "</td></tr>\n"
+                "    <tr><td class=\"label\">Date</td><td>");
+    write_html_escaped(fp, dateText);
+    fprintf(fp, "</td></tr>\n"
+                "    <tr><td class=\"label\">Time</td><td>");
+    write_html_escaped(fp, timeText);
+    fprintf(fp, "</td></tr>\n"
+                "    <tr><td class=\"label\">Extra Service</td><td>");
+    write_html_escaped(fp, extraServiceText);
+    fprintf(fp, "</td></tr>\n"
+                "    <tr><td class=\"label\">Status</td><td>"
+                "<span class=\"status %s\">", statusClass);
+    write_html_escaped(fp, statusText);
+    fprintf(fp, "</span></td></tr>\n"
+                "    <tr class=\"total\"><td class=\"label\">Total</td>"
+                "<td>");
+    write_html_escaped(fp, totalText);
+    {
+        char nowText[64];
+        time_t now = time(NULL);
+        struct tm *lt = localtime(&now);
+        strftime(nowText, sizeof(nowText), "%Y-%m-%d %H:%M", lt);
+        fprintf(fp, "</td></tr>\n"
+                    "  </table>\n"
+                    "</div>\n"
+                    "<div class=\"footer\">Generated by PARKY on ");
+        write_html_escaped(fp, nowText);
+        fprintf(fp,
+                " &mdash; Thank you for choosing PARKY.</div>\n"
+                "</div>\n"
+                "</body>\n"
+                "</html>\n");
+    }
+    fclose(fp);
+    show_dialog(NULL, GTK_MESSAGE_INFO, "Receipt exported",
+                "The receipt was saved as a printable HTML file.");
+    g_free(filename);
+}
+
 static GtkWidget *admin_view(UiState *state)
 {
     /* ---- outer shell ---- */
@@ -3345,16 +3811,34 @@ static GtkWidget *admin_view(UiState *state)
     gtk_label_set_yalign(GTK_LABEL(occupancyTitle), 0.5);
     gtk_box_pack_start(GTK_BOX(occupancyHeader), occupancyTitle,
                        TRUE, TRUE, 0);
+    {
+        GtkWidget *exportBtn = make_admin_action_button(
+            "Export CSV", "document-save",
+            "#1F5FBF", "#174AA0", "#FFFFFF");
+        gtk_widget_set_size_request(exportBtn, -1, 32);
+        g_signal_connect(exportBtn, "clicked",
+                         G_CALLBACK(export_csv_clicked), state);
+        gtk_box_pack_start(GTK_BOX(occupancyHeader), exportBtn,
+                           FALSE, FALSE, 0);
+    }
 
     occupancyCard = make_tree_view("Occupancy Summary", &occupancyStore,
                                    occupancyTitles, 5);
     state->adminOccupancy = occupancyCard;
     gtk_widget_set_size_request(occupancyCard, -1, 220);
 
+    state->adminChart = gtk_drawing_area_new();
+    gtk_widget_set_size_request(state->adminChart, -1, 170);
+    g_signal_connect(state->adminChart, "draw",
+                     G_CALLBACK(draw_occupancy_chart), state);
+
     gtk_box_pack_start(GTK_BOX(overviewInner), occupancyHeader,
                        FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(overviewInner), occupancyCard,
                        TRUE, TRUE, 4);
+    gtk_box_pack_start(GTK_BOX(overviewInner),
+                       make_white_card(-1, state->adminChart),
+                       FALSE, FALSE, 4);
     gtk_container_add(GTK_CONTAINER(overviewEvent), overviewInner);
     gtk_container_add(GTK_CONTAINER(overview), overviewEvent);
 
@@ -4574,8 +5058,16 @@ static GtkWidget *citizen_view(UiState *state)
     gtk_widget_set_size_request(cancelBtn, 200, 36);
     state->citizenCancelBtn = cancelBtn;
     {
+        GtkWidget *receiptBtn = make_admin_action_button(
+            "Export Receipt (HTML)", "document-print",
+            "#E2E8F0", "#CBD5E1", "#1B2A4A");
+        gtk_widget_set_size_request(receiptBtn, 200, 36);
+        g_signal_connect(receiptBtn, "clicked",
+                         G_CALLBACK(export_receipt_clicked), state);
         gtk_widget_set_halign(cancelBtn, GTK_ALIGN_START);
         gtk_box_pack_start(GTK_BOX(resActBar), cancelBtn,
+                           FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(resActBar), receiptBtn,
                            FALSE, FALSE, 0);
         {
             GtkWidget *hint = gtk_label_new(NULL);

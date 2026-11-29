@@ -7,6 +7,7 @@ RUN apt-get update \
         build-essential \
         pkg-config \
         libgtk-3-dev \
+        adwaita-icon-theme \
         cppcheck \
         python3 \
     && rm -rf /var/lib/apt/lists/*
