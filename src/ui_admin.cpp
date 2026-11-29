@@ -1,33 +1,33 @@
 /* ui_admin.c - PARKY admin dashboard: KPI pills, five tabs, native Cairo
  * occupancy/revenue chart, CSV report export, and 2s live polling. */
-#include "ui_internal.h"
+#include "ui_internal.hpp"
 
 #include <cairo.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static GtkWidget *admin_user_tree(UiState *state, UserRole role)
+static GtkWidget *admin_user_tree(AppContext *state, UserRole role)
 {
     return role == USER_AGENT ? state->adminAgents : state->adminUsers;
 }
 
 
-static GtkWidget *admin_user_name(UiState *state, UserRole role)
+static GtkWidget *admin_user_name(AppContext *state, UserRole role)
 {
     return role == USER_AGENT ? state->adminAgentName :
                                 state->adminCitizenName;
 }
 
 
-static GtkWidget *admin_user_email(UiState *state, UserRole role)
+static GtkWidget *admin_user_email(AppContext *state, UserRole role)
 {
     return role == USER_AGENT ? state->adminAgentEmail :
                                 state->adminCitizenEmail;
 }
 
 
-static GtkWidget *admin_user_password(UiState *state, UserRole role)
+static GtkWidget *admin_user_password(AppContext *state, UserRole role)
 {
     return role == USER_AGENT ? state->adminAgentPassword :
                                 state->adminCitizenPassword;
@@ -49,7 +49,7 @@ static void set_admin_action_role(GtkWidget *widget, UserRole role)
 }
 
 
-void refresh_admin_tables(UiState *state)
+void refresh_admin_tables(AppContext *state)
 {
     GtkListStore *store;
     GtkListStore *agentStore;
@@ -75,23 +75,23 @@ void refresh_admin_tables(UiState *state)
     agentStore = tree_store(state, state->adminAgents);
     gtk_list_store_clear(store);
     gtk_list_store_clear(agentStore);
-    for (i = 0; i < state->data->userCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getUsersPOD().size()); ++i) {
         char assigned[PARKY_NAME_LENGTH];
         GtkListStore *targetStore;
-        if (state->data->users[i].role == USER_ADMIN)
+        if (state->repo.getUsersPOD()[i].role == USER_ADMIN)
             continue;
-        targetStore = state->data->users[i].role == USER_AGENT ?
+        targetStore = state->repo.getUsersPOD()[i].role == USER_AGENT ?
                       agentStore : store;
-        if (state->data->users[i].role == USER_AGENT)
+        if (state->repo.getUsersPOD()[i].role == USER_AGENT)
             ++agentCount;
         assigned[0] = '\0';
-        if (state->data->users[i].assignedParkingId > 0) {
+        if (state->repo.getUsersPOD()[i].assignedParkingId > 0) {
             int p;
-            for (p = 0; p < state->data->parkingCount; ++p) {
-                if (state->data->parkings[p].id ==
-                    state->data->users[i].assignedParkingId) {
+            for (p = 0; p < static_cast<int>(state->repo.getParkingsPOD().size()); ++p) {
+                if (state->repo.getParkingsPOD()[p].id ==
+                    state->repo.getUsersPOD()[i].assignedParkingId) {
                     snprintf(assigned, sizeof(assigned), "%s",
-                             state->data->parkings[p].name);
+                             state->repo.getParkingsPOD()[p].name);
                     break;
                 }
             }
@@ -99,17 +99,17 @@ void refresh_admin_tables(UiState *state)
         if (assigned[0] == '\0')
             snprintf(assigned, sizeof(assigned), "Unassigned");
         gtk_list_store_append(targetStore, &iter);
-        snprintf(value, sizeof(value), "%d", state->data->users[i].id);
-        if (state->data->users[i].role == USER_AGENT) {
+        snprintf(value, sizeof(value), "%d", state->repo.getUsersPOD()[i].id);
+        if (state->repo.getUsersPOD()[i].role == USER_AGENT) {
             gtk_list_store_set(targetStore, &iter, 0, value, 1,
-                               state->data->users[i].name, 2,
-                               state->data->users[i].email, 3,
+                               state->repo.getUsersPOD()[i].name, 2,
+                               state->repo.getUsersPOD()[i].email, 3,
                                assigned, 4,
                                (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
         } else {
             gtk_list_store_set(targetStore, &iter, 0, value, 1,
-                               state->data->users[i].name, 2,
-                               state->data->users[i].email, 3,
+                               state->repo.getUsersPOD()[i].name, 2,
+                               state->repo.getUsersPOD()[i].email, 3,
                                (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
         }
     }
@@ -118,31 +118,31 @@ void refresh_admin_tables(UiState *state)
 
     store = tree_store(state, state->adminParkings);
     gtk_list_store_clear(store);
-    for (i = 0; i < state->data->parkingCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
         char total[32], available[32], price[32];
         char displayName[PARKY_NAME_LENGTH];
         char displayZone[PARKY_TEXT_LENGTH];
         const char *agentName = "Unassigned";
         int j;
         snprintf(total, sizeof(total), "%d",
-                 state->data->parkings[i].totalSpots);
+                 state->repo.getParkingsPOD()[i].totalSpots);
         snprintf(available, sizeof(available), "%d",
-                 state->data->parkings[i].availableSpots);
+                 state->repo.getParkingsPOD()[i].availableSpots);
         snprintf(price, sizeof(price), "2.00 TND/hr");
         format_display_text(displayName, sizeof(displayName),
-                            state->data->parkings[i].name);
+                            state->repo.getParkingsPOD()[i].name);
         format_display_text(displayZone, sizeof(displayZone),
-                            state->data->parkings[i].address);
-        for (j = 0; j < state->data->userCount; ++j) {
-            if (state->data->users[j].role == USER_AGENT &&
-                state->data->users[j].assignedParkingId ==
-                state->data->parkings[i].id) {
-                agentName = state->data->users[j].name;
+                            state->repo.getParkingsPOD()[i].address);
+        for (j = 0; j < static_cast<int>(state->repo.getUsersPOD().size()); ++j) {
+            if (state->repo.getUsersPOD()[j].role == USER_AGENT &&
+                state->repo.getUsersPOD()[j].assignedParkingId ==
+                state->repo.getParkingsPOD()[i].id) {
+                agentName = state->repo.getUsersPOD()[j].name;
                 break;
             }
         }
         gtk_list_store_append(store, &iter);
-        snprintf(value, sizeof(value), "%d", state->data->parkings[i].id);
+        snprintf(value, sizeof(value), "%d", state->repo.getParkingsPOD()[i].id);
         gtk_list_store_set(store, &iter, 0, value, 1,
                            displayName, 2,
                            displayZone, 3, total,
@@ -153,23 +153,23 @@ void refresh_admin_tables(UiState *state)
 
     store = tree_store(state, state->adminComplaints);
     gtk_list_store_clear(store);
-    for (i = 0; i < state->data->complaintCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getComplaintsPOD().size()); ++i) {
         const char *from = "Unknown";
         int j;
-        if (state->data->complaints[i].status != 2)
+        if (state->repo.getComplaintsPOD()[i].status != 2)
             ++pending;
-        for (j = 0; j < state->data->userCount; ++j) {
-            if (state->data->users[j].id ==
-                state->data->complaints[i].citizenId) {
-                from = state->data->users[j].name;
+        for (j = 0; j < static_cast<int>(state->repo.getUsersPOD().size()); ++j) {
+            if (state->repo.getUsersPOD()[j].id ==
+                state->repo.getComplaintsPOD()[i].citizenId) {
+                from = state->repo.getUsersPOD()[j].name;
                 break;
             }
         }
         gtk_list_store_append(store, &iter);
-        snprintf(value, sizeof(value), "%d", state->data->complaints[i].id);
+        snprintf(value, sizeof(value), "%d", state->repo.getComplaintsPOD()[i].id);
         gtk_list_store_set(store, &iter, 0, value, 1,
-                           from, 2, state->data->complaints[i].subject, 3,
-                           state->data->complaints[i].status == 2 ?
+                           from, 2, state->repo.getComplaintsPOD()[i].subject, 3,
+                           state->repo.getComplaintsPOD()[i].status == 2 ?
                            "Resolved" : "Open", 4,
                            (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
     }
@@ -184,13 +184,13 @@ void refresh_admin_tables(UiState *state)
         snprintf(markup, sizeof(markup),
                  "<span foreground='white' size='xx-large'"
                  " weight='bold'>%d</span>",
-                 state->data->userCount);
+                 static_cast<int>(state->repo.getUsersPOD().size()));
         gtk_label_set_markup(GTK_LABEL(state->adminTotalUsers), markup);
 
         snprintf(markup, sizeof(markup),
                  "<span foreground='white' size='xx-large'"
                  " weight='bold'>%d</span>",
-                 state->data->parkingCount);
+                 static_cast<int>(state->repo.getParkingsPOD().size()));
         gtk_label_set_markup(GTK_LABEL(state->adminTotalParkings), markup);
 
         snprintf(markup, sizeof(markup),
@@ -206,10 +206,10 @@ void refresh_admin_tables(UiState *state)
         gtk_label_set_markup(GTK_LABEL(state->adminPendingComplaints), markup);
 
         if (state->adminGlobalOccupancy != NULL) {
-            for (i = 0; i < state->data->parkingCount; ++i) {
-                totalSpots += state->data->parkings[i].totalSpots;
-                occupiedSpots += state->data->parkings[i].totalSpots -
-                                 state->data->parkings[i].availableSpots;
+            for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+                totalSpots += state->repo.getParkingsPOD()[i].totalSpots;
+                occupiedSpots += state->repo.getParkingsPOD()[i].totalSpots -
+                                 state->repo.getParkingsPOD()[i].availableSpots;
             }
             globalRate = totalSpots > 0 ?
                          ((double)occupiedSpots / (double)totalSpots) * 100.0 :
@@ -227,27 +227,27 @@ void refresh_admin_tables(UiState *state)
         GtkListStore *occupancyStore =
             tree_store(state, state->adminOccupancy);
         gtk_list_store_clear(occupancyStore);
-        for (i = 0; i < state->data->parkingCount; ++i) {
+        for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
             int occupied =
-                state->data->parkings[i].totalSpots -
-                state->data->parkings[i].availableSpots;
+                state->repo.getParkingsPOD()[i].totalSpots -
+                state->repo.getParkingsPOD()[i].availableSpots;
             const char *agentName = "Unassigned";
             char capacityText[32], occupiedText[32], revenueText[32];
             char displayName[PARKY_NAME_LENGTH];
             int j;
             format_display_text(displayName, sizeof(displayName),
-                                state->data->parkings[i].name);
-            for (j = 0; j < state->data->userCount; ++j) {
-                if (state->data->users[j].role == USER_AGENT &&
-                    state->data->users[j].assignedParkingId ==
-                    state->data->parkings[i].id) {
-                    agentName = state->data->users[j].name;
+                                state->repo.getParkingsPOD()[i].name);
+            for (j = 0; j < static_cast<int>(state->repo.getUsersPOD().size()); ++j) {
+                if (state->repo.getUsersPOD()[j].role == USER_AGENT &&
+                    state->repo.getUsersPOD()[j].assignedParkingId ==
+                    state->repo.getParkingsPOD()[i].id) {
+                    agentName = state->repo.getUsersPOD()[j].name;
                     break;
                 }
             }
             snprintf(occupiedText, sizeof(occupiedText), "%d", occupied);
             snprintf(capacityText, sizeof(capacityText), "%d",
-                     state->data->parkings[i].totalSpots);
+                     state->repo.getParkingsPOD()[i].totalSpots);
             snprintf(revenueText, sizeof(revenueText), "%.2f TND",
                      occupied * 2.0);
             gtk_list_store_append(occupancyStore, &iter);
@@ -266,7 +266,7 @@ void refresh_admin_tables(UiState *state)
 
 static gboolean on_admin_realtime_tick(gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int i;
     int isAdmin = 0;
 
@@ -276,9 +276,9 @@ static gboolean on_admin_realtime_tick(gpointer user_data)
             state->adminRefreshTimerId = 0;
         return FALSE;
     }
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            isAdmin = (state->data->users[i].role == USER_ADMIN);
+    for (i = 0; i < static_cast<int>(state->repo.getUsersPOD().size()); ++i) {
+        if (state->repo.getUsersPOD()[i].id == state->activeUserId) {
+            isAdmin = (state->repo.getUsersPOD()[i].role == USER_ADMIN);
             break;
         }
     }
@@ -287,13 +287,13 @@ static gboolean on_admin_realtime_tick(gpointer user_data)
         return FALSE;
     }
     if (gtk_notebook_get_current_page(GTK_NOTEBOOK(state->notebook)) == 1 &&
-        storage_load(state->data))
+        state->repo.load())
         refresh_admin_tables(state);
     return TRUE;
 }
 
 
-void start_admin_realtime_timer(UiState *state)
+void start_admin_realtime_timer(AppContext *state)
 {
     stop_admin_realtime_timer(state);
     if (state != NULL) {
@@ -303,7 +303,7 @@ void start_admin_realtime_timer(UiState *state)
 }
 
 
-void stop_admin_realtime_timer(UiState *state)
+void stop_admin_realtime_timer(AppContext *state)
 {
     if (state != NULL && state->adminRefreshTimerId != 0) {
         g_source_remove(state->adminRefreshTimerId);
@@ -316,7 +316,7 @@ void stop_admin_realtime_timer(UiState *state)
 
 static void resolve_complaint_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int complaintId =
         tree_selected_first_id(state, state->adminComplaints);
     (void)widget;
@@ -325,7 +325,7 @@ static void resolve_complaint_clicked(GtkWidget *widget, gpointer user_data)
                      "Select a complaint from the list first.");
         return;
     }
-    if (admin_resolve_complaint(state->data, complaintId)) {
+    if (state->admin.resolveComplaint(complaintId)) {
         show_message(state, GTK_MESSAGE_INFO, "Complaint resolved",
                      "The selected complaint was resolved.");
         refresh_admin_tables(state);
@@ -338,7 +338,7 @@ static void resolve_complaint_clicked(GtkWidget *widget, gpointer user_data)
 
 static void delete_user_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     UserRole role = admin_action_role(widget);
     int userId = tree_selected_first_id(state, admin_user_tree(state, role));
     if (userId == 0) {
@@ -348,8 +348,8 @@ static void delete_user_clicked(GtkWidget *widget, gpointer user_data)
     }
     if (confirm_destructive_action(state, "Delete selected user?",
                                    "This action cannot be undone.") &&
-        (role == USER_AGENT ? admin_delete_agent(state->data, userId) :
-                              admin_delete_user(state->data, userId))) {
+        (role == USER_AGENT ? state->admin.deleteAgent(userId) :
+                              state->admin.deleteUser(userId))) {
         show_message(state, GTK_MESSAGE_INFO, "User deleted",
                      "The selected user was deleted.");
         refresh_admin_tables(state);
@@ -362,7 +362,7 @@ static void delete_user_clicked(GtkWidget *widget, gpointer user_data)
 
 static void delete_parking_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int parkingId =
         tree_selected_first_id(state, state->adminParkings);
     (void)widget;
@@ -373,7 +373,7 @@ static void delete_parking_clicked(GtkWidget *widget, gpointer user_data)
     }
     if (confirm_destructive_action(state, "Delete selected parking?",
                                    "This action cannot be undone.") &&
-        admin_delete_parking(state->data, parkingId)) {
+        state->admin.deleteParking(parkingId)) {
         show_message(state, GTK_MESSAGE_INFO, "Parking deleted",
                      "The selected parking was deleted.");
         refresh_admin_tables(state);
@@ -384,29 +384,29 @@ static void delete_parking_clicked(GtkWidget *widget, gpointer user_data)
 }
 
 
-static int next_id_from_users(const ParkyData *data)
+static int next_id_from_users(const parky::StorageRepository &repo)
 {
-    int i, next = 1;
-    for (i = 0; i < data->userCount; ++i)
-        if (data->users[i].id >= next)
-            next = data->users[i].id + 1;
+    int next = 1;
+    for (const auto &u : repo.getUsersPOD())
+        if (u.id >= next)
+            next = u.id + 1;
     return next;
 }
 
 
-static int next_id_from_parkings(const ParkyData *data)
+static int next_id_from_parkings(const parky::StorageRepository &repo)
 {
-    int i, next = 1;
-    for (i = 0; i < data->parkingCount; ++i)
-        if (data->parkings[i].id >= next)
-            next = data->parkings[i].id + 1;
+    int next = 1;
+    for (const auto &p : repo.getParkingsPOD())
+        if (p.id >= next)
+            next = p.id + 1;
     return next;
 }
 
 
 static void admin_add_user_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     UserRole role = admin_action_role(widget);
     const char *name =
         gtk_entry_get_text(GTK_ENTRY(admin_user_name(state, role)));
@@ -424,16 +424,16 @@ static void admin_add_user_clicked(GtkWidget *widget, gpointer user_data)
                      "Enter a valid name, email, and password.");
         return;
     }
-    memset(&user, 0, sizeof(user));
-    user.id = next_id_from_users(state->data);
+    user = User{};
+    user.id = next_id_from_users(state->repo);
     snprintf(user.name, sizeof(user.name), "%s", name);
     snprintf(user.email, sizeof(user.email), "%s", email);
     snprintf(user.password, sizeof(user.password), "%s", password);
     user.role = role;
-    user.assignedParkingId = active > 0 && active - 1 < state->data->parkingCount ?
-                             state->data->parkings[active - 1].id : 0;
-    if ((role == USER_AGENT ? admin_add_agent(state->data, &user) :
-                              admin_add_user(state->data, &user))) {
+    user.assignedParkingId = active > 0 && active - 1 < static_cast<int>(state->repo.getParkingsPOD().size()) ?
+                             state->repo.getParkingsPOD()[active - 1].id : 0;
+    if ((role == USER_AGENT ? state->admin.addAgent(parky::User::fromPOD(user)) :
+                              state->admin.addUser(parky::User::fromPOD(user)))) {
         show_message(state, GTK_MESSAGE_INFO, "User added",
                      "The selected account was added.");
         refresh_admin_tables(state);
@@ -446,16 +446,18 @@ static void admin_add_user_clicked(GtkWidget *widget, gpointer user_data)
 
 static void admin_edit_user_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     UserRole role = admin_action_role(widget);
     int id = tree_selected_first_id(state, admin_user_tree(state, role));
     User user;
     int active;
-    if (id == 0 || !admin_get_user(state->data, id, &user)) {
+    auto existing = state->admin.getUser(id);
+    if (id == 0 || !existing) {
         show_message(state, GTK_MESSAGE_WARNING, "No user selected",
                      "Select an account from the list first.");
         return;
     }
+    user = existing->toPOD();
     snprintf(user.name, sizeof(user.name), "%s",
              gtk_entry_get_text(GTK_ENTRY(admin_user_name(state, role))));
     snprintf(user.email, sizeof(user.email), "%s",
@@ -467,12 +469,12 @@ static void admin_edit_user_clicked(GtkWidget *widget, gpointer user_data)
                  state->adminAgentParking)) : 0;
     user.assignedParkingId = role == USER_AGENT &&
                              active > 0 &&
-                             active - 1 < state->data->parkingCount ?
-                             state->data->parkings[active - 1].id : 0;
+                             active - 1 < static_cast<int>(state->repo.getParkingsPOD().size()) ?
+                             state->repo.getParkingsPOD()[active - 1].id : 0;
     user.role = role;
     active = role == USER_AGENT ?
-             admin_update_agent(state->data, &user) :
-             admin_update_user(state->data, &user);
+             state->admin.updateAgent(parky::User::fromPOD(user)) :
+             state->admin.updateUser(parky::User::fromPOD(user));
     if (active) {
         show_message(state, GTK_MESSAGE_INFO, "User updated",
                      "The selected account was updated.");
@@ -486,7 +488,7 @@ static void admin_edit_user_clicked(GtkWidget *widget, gpointer user_data)
 
 static void admin_assign_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int agentId = tree_selected_first_id(state, state->adminAgents);
     int active = gtk_combo_box_get_active(GTK_COMBO_BOX(
         state->adminAgentParking));
@@ -496,8 +498,8 @@ static void admin_assign_clicked(GtkWidget *widget, gpointer user_data)
                      "Select an agent and a destination parking.");
         return;
     }
-    if (admin_assign_agent(state->data, agentId,
-                           state->data->parkings[active - 1].id)) {
+    if (state->admin.assignAgent(agentId,
+                            state->repo.getParkingsPOD()[active - 1].id)) {
         show_message(state, GTK_MESSAGE_INFO, "Agent assigned",
                      "The selected agent was assigned to the parking.");
         refresh_admin_tables(state);
@@ -511,7 +513,7 @@ static void admin_assign_clicked(GtkWidget *widget, gpointer user_data)
 static void admin_user_row_selected(GtkTreeSelection *selection,
                                     gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     UserRole role = (UserRole)GPOINTER_TO_INT(
         g_object_get_data(G_OBJECT(selection), "parky-role"));
     GtkTreeModel *model;
@@ -523,19 +525,21 @@ static void admin_user_row_selected(GtkTreeSelection *selection,
     if (!gtk_tree_selection_get_selected(selection, &model, &iter))
         return;
     gtk_tree_model_get(model, &iter, 0, &textId, -1);
-    if (textId == NULL || !admin_get_user(state->data, atoi(textId), &user)) {
-        g_free(textId);
+    if (textId == NULL)
         return;
-    }
+    auto existing = state->admin.getUser(atoi(textId));
     g_free(textId);
+    if (!existing)
+        return;
+    user = existing->toPOD();
     gtk_entry_set_text(GTK_ENTRY(admin_user_name(state, role)), user.name);
     gtk_entry_set_text(GTK_ENTRY(admin_user_email(state, role)), user.email);
     gtk_entry_set_text(GTK_ENTRY(admin_user_password(state, role)),
                        user.password);
     if (role == USER_AGENT) {
         gtk_combo_box_set_active(GTK_COMBO_BOX(state->adminAgentParking), 0);
-        for (i = 0; i < state->data->parkingCount; ++i) {
-            if (state->data->parkings[i].id == user.assignedParkingId) {
+        for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+            if (state->repo.getParkingsPOD()[i].id == user.assignedParkingId) {
                 gtk_combo_box_set_active(GTK_COMBO_BOX(
                     state->adminAgentParking), i + 1);
                 break;
@@ -547,11 +551,11 @@ static void admin_user_row_selected(GtkTreeSelection *selection,
 
 static void admin_add_parking_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     Parking parking;
     (void)widget;
-    memset(&parking, 0, sizeof(parking));
-    parking.id = next_id_from_parkings(state->data);
+    parking = Parking{};
+    parking.id = next_id_from_parkings(state->repo);
     snprintf(parking.name, sizeof(parking.name), "%s",
              gtk_entry_get_text(GTK_ENTRY(state->adminParkingName)));
     snprintf(parking.address, sizeof(parking.address), "%s",
@@ -568,7 +572,7 @@ static void admin_add_parking_clicked(GtkWidget *widget, gpointer user_data)
                      "Enter a name, address, valid total spots, and available spots.");
         return;
     }
-    if (admin_add_parking(state->data, &parking)) {
+    if (state->admin.addParking(parky::Parking::fromPOD(parking))) {
         show_message(state, GTK_MESSAGE_INFO, "Parking added",
                      "The parking was added successfully.");
         refresh_admin_tables(state);
@@ -581,7 +585,7 @@ static void admin_add_parking_clicked(GtkWidget *widget, gpointer user_data)
 
 static void admin_update_parking_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int id = tree_selected_first_id(state, state->adminParkings);
     Parking parking;
     int i;
@@ -591,7 +595,7 @@ static void admin_update_parking_clicked(GtkWidget *widget, gpointer user_data)
                      "Select a parking to update.");
         return;
     }
-    memset(&parking, 0, sizeof(parking));
+    parking = Parking{};
     parking.id = id;
     snprintf(parking.name, sizeof(parking.name), "%s",
              gtk_entry_get_text(GTK_ENTRY(state->adminParkingName)));
@@ -609,11 +613,11 @@ static void admin_update_parking_clicked(GtkWidget *widget, gpointer user_data)
                      "Enter valid parking values.");
         return;
     }
-    for (i = 0; i < state->data->parkingCount; ++i) {
-        if (state->data->parkings[i].id == id)
-            parking.status = state->data->parkings[i].status;
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+        if (state->repo.getParkingsPOD()[i].id == id)
+            parking.status = state->repo.getParkingsPOD()[i].status;
     }
-    if (admin_update_parking(state->data, &parking)) {
+    if (state->admin.updateParking(parky::Parking::fromPOD(parking))) {
         show_message(state, GTK_MESSAGE_INFO, "Parking updated",
                      "The selected parking was updated.");
         refresh_admin_tables(state);
@@ -627,7 +631,7 @@ static void admin_update_parking_clicked(GtkWidget *widget, gpointer user_data)
 static void admin_parking_row_selected(GtkTreeSelection *selection,
                                        gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkTreeModel *model;
     GtkTreeIter iter;
     gchar *textId = NULL;
@@ -638,18 +642,18 @@ static void admin_parking_row_selected(GtkTreeSelection *selection,
     gtk_tree_model_get(model, &iter, 0, &textId, -1);
     id = textId != NULL ? atoi(textId) : 0;
     g_free(textId);
-    for (i = 0; i < state->data->parkingCount; ++i) {
-        if (state->data->parkings[i].id == id) {
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+        if (state->repo.getParkingsPOD()[i].id == id) {
             char number[32];
             gtk_entry_set_text(GTK_ENTRY(state->adminParkingName),
-                               state->data->parkings[i].name);
+                               state->repo.getParkingsPOD()[i].name);
             gtk_entry_set_text(GTK_ENTRY(state->adminParkingAddress),
-                               state->data->parkings[i].address);
+                               state->repo.getParkingsPOD()[i].address);
             snprintf(number, sizeof(number), "%d",
-                     state->data->parkings[i].totalSpots);
+                     state->repo.getParkingsPOD()[i].totalSpots);
             gtk_entry_set_text(GTK_ENTRY(state->adminParkingTotal), number);
             snprintf(number, sizeof(number), "%d",
-                     state->data->parkings[i].availableSpots);
+                     state->repo.getParkingsPOD()[i].availableSpots);
             gtk_entry_set_text(GTK_ENTRY(state->adminParkingAvailable), number);
             return;
         }
@@ -660,7 +664,7 @@ static void admin_parking_row_selected(GtkTreeSelection *selection,
 static void admin_complaint_row_selected(GtkTreeSelection *selection,
                                          gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkTreeModel *model;
     GtkTreeIter iter;
     gchar *textId = NULL;
@@ -671,14 +675,14 @@ static void admin_complaint_row_selected(GtkTreeSelection *selection,
     gtk_tree_model_get(model, &iter, 0, &textId, -1);
     id = textId != NULL ? atoi(textId) : 0;
     g_free(textId);
-    for (i = 0; i < state->data->complaintCount; ++i) {
-        if (state->data->complaints[i].id == id) {
+    for (i = 0; i < static_cast<int>(state->repo.getComplaintsPOD().size()); ++i) {
+        if (state->repo.getComplaintsPOD()[i].id == id) {
             GtkTextBuffer *buffer =
                 gtk_text_view_get_buffer(GTK_TEXT_VIEW(state->adminComplaintDetail));
             char detail[PARKY_TEXT_LENGTH + PARKY_NAME_LENGTH + 64];
             snprintf(detail, sizeof(detail), "Subject: %s\n\n%s",
-                     state->data->complaints[i].subject,
-                     state->data->complaints[i].description);
+                     state->repo.getComplaintsPOD()[i].subject,
+                     state->repo.getComplaintsPOD()[i].description);
             gtk_text_buffer_set_text(buffer, detail, -1);
             return;
         }
@@ -688,9 +692,8 @@ static void admin_complaint_row_selected(GtkTreeSelection *selection,
 
 static void delete_complaint_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int id = tree_selected_first_id(state, state->adminComplaints);
-    int i, index = -1;
     (void)widget;
     if (id == 0) {
         show_message(state, GTK_MESSAGE_WARNING, "No complaint selected",
@@ -700,18 +703,10 @@ static void delete_complaint_clicked(GtkWidget *widget, gpointer user_data)
     if (!confirm_destructive_action(state, "Delete selected complaint?",
                                     "This action cannot be undone."))
         return;
-    for (i = 0; i < state->data->complaintCount; ++i)
-        if (state->data->complaints[i].id == id)
-            index = i;
-    if (index >= 0) {
-        for (i = index; i < state->data->complaintCount - 1; ++i)
-            state->data->complaints[i] = state->data->complaints[i + 1];
-        --state->data->complaintCount;
-        if (storage_save(state->data)) {
-            show_message(state, GTK_MESSAGE_INFO, "Complaint deleted",
-                         "The selected complaint was deleted.");
-            refresh_admin_tables(state);
-        }
+    if (state->admin.deleteComplaint(id)) {
+        show_message(state, GTK_MESSAGE_INFO, "Complaint deleted",
+                     "The selected complaint was deleted.");
+        refresh_admin_tables(state);
     }
 }
 
@@ -769,7 +764,7 @@ static GtkWidget *make_kpi_pill(const char *caption, GtkWidget **valueLabel,
 static gboolean draw_occupancy_chart(GtkWidget *widget, cairo_t *cr,
                                      gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int width = gtk_widget_get_allocated_width(widget);
     int height = gtk_widget_get_allocated_height(widget);
     const double left = 48.0, right = 12.0, top = 30.0, bottom = 32.0;
@@ -786,7 +781,7 @@ static gboolean draw_occupancy_chart(GtkWidget *widget, cairo_t *cr,
     if (plotW <= 10.0 || plotH <= 10.0)
         return FALSE;
 
-    n = state->data->parkingCount;
+    n = static_cast<int>(state->repo.getParkingsPOD().size());
     if (n <= 0) {
         cairo_set_font_size(cr, 12);
         cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
@@ -797,8 +792,8 @@ static gboolean draw_occupancy_chart(GtkWidget *widget, cairo_t *cr,
         return FALSE;
     }
     for (i = 0; i < n; ++i) {
-        double revenue = (double)(state->data->parkings[i].totalSpots -
-                                  state->data->parkings[i].availableSpots) *
+        double revenue = (double)(state->repo.getParkingsPOD()[i].totalSpots -
+                                  state->repo.getParkingsPOD()[i].availableSpots) *
                          2.0;
         if (revenue > maxRevenue)
             maxRevenue = revenue;
@@ -833,7 +828,7 @@ static gboolean draw_occupancy_chart(GtkWidget *widget, cairo_t *cr,
         if (barW < 1.5) barW = 1.5;
 
         for (i = 0; i < n; ++i) {
-            const Parking *p = &state->data->parkings[i];
+            const Parking *p = &state->repo.getParkingsPOD()[i];
             int occupied = p->totalSpots - p->availableSpots;
             double pct = p->totalSpots > 0 ?
                          ((double)occupied / (double)p->totalSpots) * 100.0 :
@@ -930,7 +925,7 @@ static void write_csv_field(FILE *fp, const char *text)
 
 static void export_csv_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkWidget *dialog;
     gchar *filename = NULL;
     FILE *fp;
@@ -965,17 +960,17 @@ static void export_csv_clicked(GtkWidget *widget, gpointer user_data)
     fprintf(fp, "Name,Zone,Capacity,Occupied,Available,"
                 "Occupancy %%,Hourly Rate (TND),Revenue (TND),"
                 "Assigned Agent\n");
-    for (i = 0; i < state->data->parkingCount; ++i) {
-        const Parking *p = &state->data->parkings[i];
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+        const Parking *p = &state->repo.getParkingsPOD()[i];
         const char *agentName = "Unassigned";
         int occupied = p->totalSpots - p->availableSpots;
         double rate = p->totalSpots > 0 ?
                       ((double)occupied / (double)p->totalSpots) * 100.0 : 0.0;
         int j;
-        for (j = 0; j < state->data->userCount; ++j) {
-            if (state->data->users[j].role == USER_AGENT &&
-                state->data->users[j].assignedParkingId == p->id) {
-                agentName = state->data->users[j].name;
+        for (j = 0; j < static_cast<int>(state->repo.getUsersPOD().size()); ++j) {
+            if (state->repo.getUsersPOD()[j].role == USER_AGENT &&
+                state->repo.getUsersPOD()[j].assignedParkingId == p->id) {
+                agentName = state->repo.getUsersPOD()[j].name;
                 break;
             }
         }
@@ -998,7 +993,7 @@ static void export_csv_clicked(GtkWidget *widget, gpointer user_data)
    --------------------------------------------------------------------- */
 
 
-GtkWidget *admin_view(UiState *state)
+GtkWidget *admin_view(AppContext *state)
 {
     /* ---- outer shell ---- */
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -1271,10 +1266,10 @@ addUser    = make_icon_action_button("list-add-symbolic",
                        TRUE, TRUE, 0);
 
     gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(parkingCombo), "Unassigned");
-    for (i = 0; i < state->data->parkingCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
         char displayName[PARKY_NAME_LENGTH];
         format_display_text(displayName, sizeof(displayName),
-                            state->data->parkings[i].name);
+                            state->repo.getParkingsPOD()[i].name);
         gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(parkingCombo),
                                   displayName);
     }

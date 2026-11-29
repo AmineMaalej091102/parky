@@ -1,6 +1,6 @@
 /* ui_agent.c - PARKY agent dashboard: assigned-parking hero with live spot
  * counters, reservation approval, services management, and 2s live polling. */
-#include "ui_internal.h"
+#include "ui_internal.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,39 +51,39 @@ static GtkWidget *agent_entry_row(const char *iconStock,
 }
 
 
-static Parking *find_agent_parking(UiState *state)
+static Parking *find_agent_parking(AppContext *state)
 {
     int i;
     int parkingId = 0;
 
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            parkingId = state->data->users[i].assignedParkingId;
+    for (i = 0; i < static_cast<int>(state->repo.getUsersPOD().size()); ++i) {
+        if (state->repo.getUsersPOD()[i].id == state->activeUserId) {
+            parkingId = state->repo.getUsersPOD()[i].assignedParkingId;
             break;
         }
     }
     if (parkingId <= 0)
         return NULL;
-    for (i = 0; i < state->data->parkingCount; ++i) {
-        if (state->data->parkings[i].id == parkingId)
-            return &state->data->parkings[i];
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+        if (state->repo.getParkingsPOD()[i].id == parkingId)
+            return &state->repo.getParkingsPOD()[i];
     }
     return NULL;
 }
 
 
-static int next_id_from_services(const ParkyData *data)
+static int next_id_from_services(const parky::StorageRepository &repo)
 {
-    int i, next = 1;
-    for (i = 0; i < data->serviceCount; ++i) {
-        if (data->services[i].id >= next)
-            next = data->services[i].id + 1;
+    int next = 1;
+    for (const auto &s : repo.getServicesPOD()) {
+        if (s.id >= next)
+            next = s.id + 1;
     }
     return next;
 }
 
 
-static void refresh_agent_hero(UiState *state)
+static void refresh_agent_hero(AppContext *state)
 {
     Parking *parking = find_agent_parking(state);
     char markup[512];
@@ -154,7 +154,7 @@ static void refresh_agent_hero(UiState *state)
 }
 
 
-static void refresh_agent_reservations_and_hero(UiState *state)
+static void refresh_agent_reservations_and_hero(AppContext *state)
 {
     GtkListStore *store;
     GtkWidget *tree;
@@ -174,8 +174,8 @@ static void refresh_agent_reservations_and_hero(UiState *state)
     selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
     store = tree_store(state, state->agentReservations);
     gtk_list_store_clear(store);
-    for (i = 0; i < state->data->reservationCount; ++i) {
-        const Reservation *res = &state->data->reservations[i];
+    for (i = 0; i < static_cast<int>(state->repo.getReservationsPOD().size()); ++i) {
+        const Reservation *res = &state->repo.getReservationsPOD()[i];
         const char *citizenName = "Unknown";
         const char *dateText;
         const char *timeText;
@@ -188,9 +188,9 @@ static void refresh_agent_reservations_and_hero(UiState *state)
         if (assignedParkingId > 0 && res->parkingId != assignedParkingId)
             continue;
 
-        for (j = 0; j < state->data->userCount; ++j) {
-            if (state->data->users[j].id == res->citizenId) {
-                citizenName = state->data->users[j].name;
+        for (j = 0; j < static_cast<int>(state->repo.getUsersPOD().size()); ++j) {
+            if (state->repo.getUsersPOD()[j].id == res->citizenId) {
+                citizenName = state->repo.getUsersPOD()[j].name;
                 break;
             }
         }
@@ -201,11 +201,11 @@ static void refresh_agent_reservations_and_hero(UiState *state)
             dateText = strcmp(res->date, "service") == 0 ?
                        "On-Demand" : res->date;
             timeText = "-";
-            for (j = 0; j < state->data->serviceCount; ++j) {
-                if (state->data->services[j].id == serviceId) {
+            for (j = 0; j < static_cast<int>(state->repo.getServicesPOD().size()); ++j) {
+                if (state->repo.getServicesPOD()[j].id == serviceId) {
                     format_display_text(serviceText, sizeof(serviceText),
-                                        state->data->services[j].name);
-                    total = (double)state->data->services[j].price;
+                                        state->repo.getServicesPOD()[j].name);
+                    total = (double)state->repo.getServicesPOD()[j].price;
                     foundService = 1;
                     break;
                 }
@@ -221,7 +221,7 @@ static void refresh_agent_reservations_and_hero(UiState *state)
                          "Spot #%d", res->spotNumber);
             else
                 snprintf(serviceText, sizeof(serviceText), "Standard Spot");
-            total = citoyen_compute_billing(state->data, res->parkingId, 0, 1);
+            total = state->citizen.computeBilling(res->parkingId, 0, 1);
         }
         snprintf(totalText, sizeof(totalText), "%.2f TND", total);
 
@@ -252,7 +252,7 @@ static void refresh_agent_reservations_and_hero(UiState *state)
 }
 
 
-void refresh_agent_tables(UiState *state)
+void refresh_agent_tables(AppContext *state)
 {
     GtkListStore *store;
     GtkTreeIter iter;
@@ -263,24 +263,24 @@ void refresh_agent_tables(UiState *state)
 
     store = tree_store(state, state->agentServices);
     gtk_list_store_clear(store);
-    for (i = 0; i < state->data->serviceCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
         char displayName[PARKY_NAME_LENGTH];
         char displayDesc[PARKY_TEXT_LENGTH];
         char priceText[32];
         const char *statusMarkup;
 
         format_display_text(displayName, sizeof(displayName),
-                            state->data->services[i].name);
+                            state->repo.getServicesPOD()[i].name);
         format_display_text(displayDesc, sizeof(displayDesc),
-                            state->data->services[i].description);
+                            state->repo.getServicesPOD()[i].description);
         snprintf(priceText, sizeof(priceText), "%.2f TND",
-                 state->data->services[i].price);
-        statusMarkup = state->data->services[i].status ?
+                 state->repo.getServicesPOD()[i].price);
+        statusMarkup = state->repo.getServicesPOD()[i].status ?
                        "<span foreground='#10B981' weight='bold'>Active</span>" :
                        "<span foreground='#EF4444' weight='bold'>Inactive</span>";
 
         gtk_list_store_append(store, &iter);
-        snprintf(idText, sizeof(idText), "%d", state->data->services[i].id);
+        snprintf(idText, sizeof(idText), "%d", state->repo.getServicesPOD()[i].id);
         gtk_list_store_set(store, &iter,
                            0, idText,
                            1, displayName,
@@ -295,7 +295,7 @@ void refresh_agent_tables(UiState *state)
 
 static gboolean on_agent_realtime_tick(gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int i;
     int isAgent = 0;
 
@@ -304,9 +304,9 @@ static gboolean on_agent_realtime_tick(gpointer user_data)
             state->agentRefreshTimerId = 0;
         return FALSE;
     }
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            isAgent = (state->data->users[i].role == USER_AGENT);
+    for (i = 0; i < static_cast<int>(state->repo.getUsersPOD().size()); ++i) {
+        if (state->repo.getUsersPOD()[i].id == state->activeUserId) {
+            isAgent = (state->repo.getUsersPOD()[i].role == USER_AGENT);
             break;
         }
     }
@@ -315,14 +315,14 @@ static gboolean on_agent_realtime_tick(gpointer user_data)
         return FALSE;
     }
     if (gtk_notebook_get_current_page(GTK_NOTEBOOK(state->notebook)) == 2 &&
-        storage_load(state->data)) {
+        state->repo.load()) {
         refresh_agent_reservations_and_hero(state);
     }
     return TRUE;
 }
 
 
-void start_agent_realtime_timer(UiState *state)
+void start_agent_realtime_timer(AppContext *state)
 {
     stop_agent_realtime_timer(state);
     if (state != NULL) {
@@ -332,7 +332,7 @@ void start_agent_realtime_timer(UiState *state)
 }
 
 
-void stop_agent_realtime_timer(UiState *state)
+void stop_agent_realtime_timer(AppContext *state)
 {
     if (state != NULL && state->agentRefreshTimerId != 0) {
         g_source_remove(state->agentRefreshTimerId);
@@ -341,11 +341,11 @@ void stop_agent_realtime_timer(UiState *state)
 }
 
 
-static void adjust_agent_spot(UiState *state, int delta)
+static void adjust_agent_spot(AppContext *state, int delta)
 {
     Parking *parking;
 
-    storage_load(state->data);
+    state->repo.load();
     parking = find_agent_parking(state);
     if (parking == NULL) {
         show_dialog(NULL, GTK_MESSAGE_WARNING, "No Assigned Parking",
@@ -365,7 +365,7 @@ static void adjust_agent_spot(UiState *state, int delta)
     parking->availableSpots += delta;
     parking->status = parking->availableSpots > 0 ?
                       PARKING_AVAILABLE : PARKING_OCCUPIED;
-    if (storage_save(state->data)) {
+    if (state->repo.save()) {
         refresh_agent_reservations_and_hero(state);
         refresh_citizen_tables(state);
         refresh_admin_tables(state);
@@ -376,21 +376,21 @@ static void adjust_agent_spot(UiState *state, int delta)
 static void mark_available_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    adjust_agent_spot((UiState *)user_data, 1);
+    adjust_agent_spot((AppContext *)user_data, 1);
 }
 
 
 static void mark_occupied_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    adjust_agent_spot((UiState *)user_data, -1);
+    adjust_agent_spot((AppContext *)user_data, -1);
 }
 
 
 static void agent_service_row_selected(GtkTreeSelection *selection,
                                        gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkTreeModel *model;
     GtkTreeIter iter;
     gchar *textId = NULL;
@@ -402,18 +402,18 @@ static void agent_service_row_selected(GtkTreeSelection *selection,
     gtk_tree_model_get(model, &iter, 0, &textId, -1);
     id = textId != NULL ? atoi(textId) : 0;
     g_free(textId);
-    for (i = 0; i < state->data->serviceCount; ++i) {
-        if (state->data->services[i].id == id) {
+    for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+        if (state->repo.getServicesPOD()[i].id == id) {
             char displayName[PARKY_NAME_LENGTH];
             char displayDesc[PARKY_TEXT_LENGTH];
             char priceText[32];
 
             format_display_text(displayName, sizeof(displayName),
-                                state->data->services[i].name);
+                                state->repo.getServicesPOD()[i].name);
             format_display_text(displayDesc, sizeof(displayDesc),
-                                state->data->services[i].description);
+                                state->repo.getServicesPOD()[i].description);
             snprintf(priceText, sizeof(priceText), "%.2f",
-                     state->data->services[i].price);
+                     state->repo.getServicesPOD()[i].price);
             gtk_entry_set_text(GTK_ENTRY(state->agentServiceName), displayName);
             gtk_entry_set_text(GTK_ENTRY(state->agentServiceDescription),
                                displayDesc);
@@ -426,7 +426,7 @@ static void agent_service_row_selected(GtkTreeSelection *selection,
 
 static void add_service_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     Service service;
     const char *rawName = gtk_entry_get_text(GTK_ENTRY(state->agentServiceName));
     const char *rawDesc = gtk_entry_get_text(GTK_ENTRY(state->agentServiceDescription));
@@ -434,7 +434,7 @@ static void add_service_clicked(GtkWidget *widget, gpointer user_data)
     double price = atof(priceText);
     (void)widget;
 
-    memset(&service, 0, sizeof(service));
+    service = Service{};
     if (!sanitize_storage_text(service.name, sizeof(service.name), rawName) ||
         !sanitize_storage_text(service.description, sizeof(service.description),
                                rawDesc) ||
@@ -443,10 +443,10 @@ static void add_service_clicked(GtkWidget *widget, gpointer user_data)
                     "Enter a service name, description, and positive price in TND.");
         return;
     }
-    service.id = next_id_from_services(state->data);
+    service.id = next_id_from_services(state->repo);
     service.price = (float)price;
     service.status = 1;
-    if (agent_add_service(state->data, &service)) {
+    if (state->agent.addService(parky::ParkingService::fromPOD(service))) {
         clear_entry_to_placeholder(state->agentServiceName);
         clear_entry_to_placeholder(state->agentServiceDescription);
         clear_entry_to_placeholder(state->agentServicePrice);
@@ -462,7 +462,7 @@ static void add_service_clicked(GtkWidget *widget, gpointer user_data)
 
 static void edit_service_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int serviceId = tree_selected_first_id(state, state->agentServices);
     Service service;
     const char *rawName = gtk_entry_get_text(GTK_ENTRY(state->agentServiceName));
@@ -477,12 +477,12 @@ static void edit_service_clicked(GtkWidget *widget, gpointer user_data)
                     "Select a service from the table first.");
         return;
     }
-    memset(&service, 0, sizeof(service));
+    service = Service{};
     service.id = serviceId;
     service.status = 1;
-    for (i = 0; i < state->data->serviceCount; ++i) {
-        if (state->data->services[i].id == serviceId) {
-            service.status = state->data->services[i].status;
+    for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+        if (state->repo.getServicesPOD()[i].id == serviceId) {
+            service.status = state->repo.getServicesPOD()[i].status;
             break;
         }
     }
@@ -495,7 +495,7 @@ static void edit_service_clicked(GtkWidget *widget, gpointer user_data)
         return;
     }
     service.price = (float)price;
-    if (agent_update_service(state->data, &service)) {
+    if (state->agent.updateService(parky::ParkingService::fromPOD(service))) {
         show_dialog(NULL, GTK_MESSAGE_INFO, "Service Updated",
                     "The selected parking service was updated.");
         refresh_agent_tables(state);
@@ -508,7 +508,7 @@ static void edit_service_clicked(GtkWidget *widget, gpointer user_data)
 
 static void toggle_service_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int serviceId = tree_selected_first_id(state, state->agentServices);
     Service service;
     int found = 0;
@@ -520,15 +520,15 @@ static void toggle_service_clicked(GtkWidget *widget, gpointer user_data)
                     "Select a service from the table first.");
         return;
     }
-    for (i = 0; i < state->data->serviceCount; ++i) {
-        if (state->data->services[i].id == serviceId) {
-            service = state->data->services[i];
+    for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+        if (state->repo.getServicesPOD()[i].id == serviceId) {
+            service = state->repo.getServicesPOD()[i];
             service.status = service.status ? 0 : 1;
             found = 1;
             break;
         }
     }
-    if (found && agent_update_service(state->data, &service)) {
+    if (found && state->agent.updateService(parky::ParkingService::fromPOD(service))) {
         refresh_agent_tables(state);
     }
 }
@@ -536,7 +536,7 @@ static void toggle_service_clicked(GtkWidget *widget, gpointer user_data)
 
 static void delete_service_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int serviceId = tree_selected_first_id(state, state->agentServices);
     (void)widget;
 
@@ -548,7 +548,7 @@ static void delete_service_clicked(GtkWidget *widget, gpointer user_data)
     if (!confirm_destructive_action(state, "Delete selected service?",
                                     "This action cannot be undone."))
         return;
-    if (agent_delete_service(state->data, serviceId)) {
+    if (state->agent.deleteService(serviceId)) {
         clear_entry_to_placeholder(state->agentServiceName);
         clear_entry_to_placeholder(state->agentServiceDescription);
         clear_entry_to_placeholder(state->agentServicePrice);
@@ -565,7 +565,7 @@ static void delete_service_clicked(GtkWidget *widget, gpointer user_data)
 static void send_agent_complaint_clicked(GtkWidget *widget,
                                          gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     const char *rawSubject =
         gtk_entry_get_text(GTK_ENTRY(state->agentComplaintSubject));
     GtkTextBuffer *buffer = gtk_text_view_get_buffer(
@@ -590,8 +590,8 @@ static void send_agent_complaint_clicked(GtkWidget *widget,
         g_free(text);
         return;
     }
-    if (agent_submit_complaint(state->data, state->activeUserId,
-                               cleanSubject, cleanDesc)) {
+    if (state->agent.submitIssue(state->activeUserId,
+                                cleanSubject, cleanDesc)) {
         clear_entry_to_placeholder(state->agentComplaintSubject);
         gtk_text_buffer_set_text(buffer, "", 0);
         show_dialog(NULL, GTK_MESSAGE_INFO, "Report Sent",
@@ -605,7 +605,7 @@ static void send_agent_complaint_clicked(GtkWidget *widget,
 }
 
 
-static void resolve_agent_reservation_action(UiState *state, int approved)
+static void resolve_agent_reservation_action(AppContext *state, int approved)
 {
     int reservationId =
         tree_selected_first_id(state, state->agentReservations);
@@ -622,8 +622,10 @@ static void resolve_agent_reservation_action(UiState *state, int approved)
                                     "The citizen will see the status as Rejected.")) {
         return;
     }
-    storage_load(state->data);
-    if (agent_resolve_reservation(state->data, reservationId, approved)) {
+    state->repo.load();
+    bool resolved = approved ? state->agent.approveReservation(reservationId)
+                             : state->agent.rejectReservation(reservationId);
+    if (resolved) {
         show_dialog(NULL, GTK_MESSAGE_INFO,
                     approved ? "Reservation Approved" : "Reservation Rejected",
                     approved ?
@@ -645,18 +647,18 @@ static void resolve_agent_reservation_action(UiState *state, int approved)
 static void approve_reservation_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    resolve_agent_reservation_action((UiState *)user_data, 1);
+    resolve_agent_reservation_action((AppContext *)user_data, 1);
 }
 
 
 static void reject_reservation_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    resolve_agent_reservation_action((UiState *)user_data, 0);
+    resolve_agent_reservation_action((AppContext *)user_data, 0);
 }
 
 
-GtkWidget *agent_view(UiState *state)
+GtkWidget *agent_view(AppContext *state)
 {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     GtkWidget *header = make_dashboard_header(state, "AGENT");

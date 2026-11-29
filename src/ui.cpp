@@ -1,6 +1,9 @@
-/* ui.c - PARKY UI shell: 1180x740 main window, top session header with
+/* ui.cpp - PARKY UI shell: 1180x740 main window, top session header with
  * sign-out, and the role-based view switcher. */
-#include "ui_internal.h"
+#include "ui_internal.hpp"
+
+#include <cstdio>
+#include <cstring>
 
 /* Human-readable display formatting: turns storage underscores into
    spaces for parking names, zones, and review comments. Storage values
@@ -22,7 +25,7 @@ void format_display_text(char *dst, size_t size, const char *src)
 }
 
 
-static void sign_out(UiState *state)
+static void sign_out(AppContext *state)
 {
     stop_agent_realtime_timer(state);
     stop_admin_realtime_timer(state);
@@ -38,11 +41,11 @@ static void sign_out(UiState *state)
 static void sign_out_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    sign_out((UiState *)user_data);
+    sign_out(static_cast<AppContext *>(user_data));
 }
 
 
-GtkWidget *make_dashboard_header(UiState *state, const char *role)
+GtkWidget *make_dashboard_header(AppContext *state, const char *role)
 {
     GtkWidget *event = gtk_event_box_new();
     GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -71,13 +74,14 @@ GtkWidget *make_dashboard_header(UiState *state, const char *role)
     gtk_container_set_border_width(GTK_CONTAINER(header), 8);
     gtk_widget_set_size_request(avatar, 36, 36);
 
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            name = state->data->users[i].name;
-            if (state->data->users[i].avatarPath[0] != '\0') {
+    const auto &users = state->repo.getUsersPOD();
+    for (i = 0; i < static_cast<int>(users.size()); ++i) {
+        if (users[i].id == state->activeUserId) {
+            name = users[i].name;
+            if (users[i].avatarPath[0] != '\0') {
                 GdkPixbuf *sessionPixbuf =
                     gdk_pixbuf_new_from_file_at_scale(
-                        state->data->users[i].avatarPath,
+                        users[i].avatarPath,
                         36, 36, TRUE, NULL);
                 if (sessionPixbuf != NULL) {
                     gtk_image_set_from_pixbuf(GTK_IMAGE(avatar),
@@ -141,15 +145,15 @@ GtkWidget *make_dashboard_header(UiState *state, const char *role)
 }
 
 
-void refresh_dashboard_identity(UiState *state)
+void refresh_dashboard_identity(AppContext *state)
 {
     char identityText[128];
     char identityMarkup[192];
     const char *name = "Guest";
-    int i;
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            name = state->data->users[i].name;
+    const auto &users = state->repo.getUsersPOD();
+    for (size_t i = 0; i < users.size(); ++i) {
+        if (users[i].id == state->activeUserId) {
+            name = users[i].name;
             break;
         }
     }
@@ -166,14 +170,14 @@ void refresh_dashboard_identity(UiState *state)
 }
 
 
-void set_page(UiState *state, int page)
+void set_page(AppContext *state, int page)
 {
-    int i;
     int role = 0;
+    const auto &users = state->repo.getUsersPOD();
 
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            role = (int)state->data->users[i].role;
+    for (size_t i = 0; i < users.size(); ++i) {
+        if (users[i].id == state->activeUserId) {
+            role = users[i].role;
             break;
         }
     }
@@ -194,19 +198,17 @@ void set_page(UiState *state, int page)
 static void on_window_destroy(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    stop_agent_realtime_timer((UiState *)user_data);
-    stop_admin_realtime_timer((UiState *)user_data);
-    stop_citizen_realtime_timer((UiState *)user_data);
+    AppContext *state = static_cast<AppContext *>(user_data);
+    stop_agent_realtime_timer(state);
+    stop_admin_realtime_timer(state);
+    stop_citizen_realtime_timer(state);
     gtk_main_quit();
 }
 
 
-int ui_run(ParkyData *data, int argc, char **argv)
+int ui_run(AppContext &state, int argc, char **argv)
 {
-    UiState state;
     GtkWidget *window;
-    memset(&state, 0, sizeof(state));
-    state.data = data;
 
     gtk_init(&argc, &argv);
     window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -253,4 +255,3 @@ int ui_run(ParkyData *data, int argc, char **argv)
     gtk_main();
     return 0;
 }
-

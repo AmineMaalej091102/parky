@@ -1,8 +1,12 @@
 # Project: Parky (Portfolio Revival)
 - **Domain:** Desktop Parking & Services Management System (Roles: Admin, Parking Agent, Citizen).
 - **Features:** CRUD users/parkings/agents, agent-parking assignment, real-time spot status, parking services, reservations, reviews, complaints (réclamations), + bonus (billing/tariffs, occupancy stats, multi-criteria search/filter).
-- **Tech Stack:** C99, GTK+ 3 (Ubuntu 22.04), binary .dat persistence, Cairo analytics.
-- **UI Architecture (v3.0.0):** src/ui.c split into role-based modules sharing include/ui_internal.h (UiState + shared builders/dialog helpers): ui_theme.c (GtkCssProvider theme + widget builders), ui_auth.c (sign-in/up + strength meter), ui_admin.c (5 tabs, Cairo chart, CSV export), ui_agent.c (3 tabs, live spot counters), ui_citoyen.c (booking, HTML receipt), ui.c (lean shell: 1180x740 window, session header, view switcher). All icons use verified Adwaita -symbolic names.
+- **Tech Stack:** C++17 (`g++ -std=c++17 -Wall -Wextra`), GTK+ 3.24+ (Ubuntu 22.04), binary `.dat` persistence (`PKY2` v2 header), Cairo analytics.
+- **Architecture (v4.0.0, 100% C++17):** Object-oriented model + services + UI, no C bridge.
+  - Model: `models.hpp` (`User`, `Parking`, `Reservation`, `ParkingService`, `Review`, `Complaint` + POD mirrors), `storage.hpp`/`src/storage.cpp` (`StorageRepository`, binary `.dat` per entity, legacy `.txt` import + v1→v2 upgrade in `init()`).
+  - Services (operate on `StorageRepository&`): `admin_service.hpp`/`src/admin.cpp` (user/agent/parking CRUD, agent assignment, complaint resolve/delete, occupancy & revenue analytics, CSV export), `agent_service.hpp`/`src/agent.cpp` (assigned-parking lookup, atomic `freeSpot`/`occupySpot`, service CRUD, reservation approve/reject, issue reporting), `citizen_service.hpp`/`src/citoyen.cpp` (auth, strong-password registration, multi-criteria search, spot+service booking with TND tariff, cancellation, review/complaint, HTML receipt).
+  - UI (C++17): `ui.hpp` defines `AppContext` (owns `StorageRepository` + the three services + all widgets) and `ui_run`; `ui_internal.hpp` declares shared builders/dialog helpers. Modules: `ui_theme.cpp` (GtkCssProvider theme + widget builders), `ui_auth.cpp` (sign-in/up + strength meter), `ui_admin.cpp` (5 tabs, Cairo chart, CSV export, icon-only buttons), `ui_agent.cpp` (3 tabs, live spot counters), `ui_citoyen.cpp` (booking Calendar/Clock, HTML receipt), `ui.cpp` (lean shell: 1180x740 window, session header, view switcher), `main.cpp` (entry point). Callbacks read `state.repo.getXPOD()` and call the services directly; 2-second real-time polling preserved.
+  - Tests: `tests/test_suite.cpp` and `tests/benchmark.cpp` exercise the C++ classes directly (no GTK), run in isolated temp dirs.
 - **Environment Constraints (STRICT):**
   - Host: Windows + WSL2 + Docker Desktop (Ubuntu 22.04 dual boot must remain untouched).
   - NEVER suggest VMware, VirtualBox, Vagrant, or a new WSL distro.
@@ -12,3 +16,4 @@
   - **v1.0.0:** Authentic legacy C/GTK2 code, .txt ASCII persistence, static arrays / O(n) search, clean folder structure, Dockerized, recruiter-ready README.
   - **v2.0.0:** Refactored modular C, binary persistence (.dat via fwrite/fread), dynamic data structures (linked lists/hash), memory safety (malloc/free).
   - **v3.0.0:** Modernized build environment (Ubuntu 22.04 + GTK+ 3 replacing legacy Ubuntu 18.04 + GTK+ 2/Glade), no runtime Glade dependency.
+  - **v4.0.0:** 100% C++17 migration — OOP model + `StorageRepository` (V4.1), service classes (V4.2), UI/entry/tests (V4.3); all C bridge headers and `.c` files removed; Makefile builds pure C++17.
