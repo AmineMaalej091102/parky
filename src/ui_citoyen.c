@@ -113,6 +113,7 @@ static void refresh_citizen_parkings(UiState *state)
                            2, displayZone,
                            3, availBuf,
                            4, "2.00 TND/hr",
+                           5, (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9",
                            -1);
         /* Restore selection if this row matches the previously selected ID */
         if (selId > 0 && results[i].id == selId)
@@ -229,6 +230,7 @@ void refresh_citizen_tables(UiState *state)
                                4, res->time,
                                5, totalText,
                                6, statusMarkup,
+                               7, (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9",
                                -1);
             if (selId > 0 && res->id == selId)
                 gtk_tree_selection_select_iter(resSel, &iter);
@@ -249,6 +251,7 @@ void refresh_citizen_tables(UiState *state)
         gtk_list_store_set(store, &iter,
                            0, ratingText,
                            1, commentText,
+                           2, (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9",
                            -1);
     }
 

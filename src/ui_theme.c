@@ -30,21 +30,23 @@ void load_parky_css(void)
         "#parky-window button { border-radius: 8px; }\n"
         "#parky-window combobox button { border-radius: 8px; }\n"
         "#parky-window textview { background-color: #FFFFFF; "
-        "color: #1B2A4A; border-radius: 8px; }\n"
+        "color: #0F172A; border-radius: 8px; }\n"
         "#parky-window .form-textview { border: 1px solid #CBD5E1; "
         "border-radius: 8px; padding: 8px; }\n"
         "#parky-window treeview { background-color: #FFFFFF; "
-        "color: #1B2A4A; border-radius: 8px; }\n"
+        "color: #0F172A; border-radius: 0px; }\n"
+        "#parky-window treeview header button { "
+        "border-radius: 0px; }\n"
         "#parky-window treeview.view row { "
         "border-bottom: 1px solid #E2E8F0; }\n"
-        "#parky-window treeview.view:hover row, "
-        "#parky-window treeview row:hover "
-        "{ background-color: #EEF4FB; }\n"
-        "#parky-window treeview.view:selected, "
-        "#parky-window treeview row:selected "
-        "{ background-color: #DBEAFE; color: #1B2A4A; }\n"
+        "#parky-window treeview.view row:hover { "
+        "background-color: #E2E8F0; }\n"
+        "#parky-window treeview.view row:selected { "
+        "background-color: #DBEAFE; color: #0F172A; }\n"
+        "#parky-window treeview.view row:selected:hover { "
+        "background-color: #BFDBFE; color: #0F172A; }\n"
         "#parky-window textview text { background-color: #FFFFFF; "
-        "color: #1B2A4A; }\n"
+        "color: #0F172A; }\n"
         "#strength-bar trough { background-color: #E2E8F0; }\n"
         "#strength-bar progress { background-color: #EF4444; }\n"
         "#strength-bar.medium progress { background-color: #F59E0B; }\n"
@@ -261,33 +263,35 @@ int confirm_destructive_action(UiState *state,
 
 
 GtkWidget *make_tree_view_markup(const char *frameTitle,
-                                        GtkListStore **store,
-                                        const char **titles, int columnCount,
-                                        int markupColumn)
+                                         GtkListStore **store,
+                                         const char **titles, int columnCount,
+                                         int markupColumn)
 {
     GtkWidget *tree = gtk_tree_view_new();
     GtkWidget *scroller = gtk_scrolled_window_new(NULL, NULL);
     GtkWidget *frame = gtk_frame_new(frameTitle);
-    GType types[8];
+    GType types[9];
     int i;
     if (columnCount > 8) {
         columnCount = 8;
     }
-    for (i = 0; i < columnCount; ++i) {
+    for (i = 0; i < columnCount + 1; ++i) {
         types[i] = G_TYPE_STRING;
     }
     gtk_container_set_border_width(GTK_CONTAINER(frame), 6);
     gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
-    *store = gtk_list_store_newv(columnCount, types);
+    *store = gtk_list_store_newv(columnCount + 1, types);
     gtk_tree_view_set_model(GTK_TREE_VIEW(tree), GTK_TREE_MODEL(*store));
     g_object_unref(*store);
     /* Subtle horizontal row dividers on every dashboard table. */
     gtk_tree_view_set_grid_lines(GTK_TREE_VIEW(tree),
                                  GTK_TREE_VIEW_GRID_LINES_HORIZONTAL);
+    gtk_style_context_add_class(gtk_widget_get_style_context(tree), "view");
     for (i = 0; i < columnCount; ++i) {
         GtkCellRenderer *renderer = gtk_cell_renderer_text_new();
         GtkTreeViewColumn *column = gtk_tree_view_column_new_with_attributes(
             titles[i], renderer, i == markupColumn ? "markup" : "text", i, NULL);
+        gtk_tree_view_column_add_attribute(column, renderer, "cell-background", columnCount);
         gtk_tree_view_append_column(GTK_TREE_VIEW(tree), column);
         gtk_tree_view_column_set_sizing(column,
                                         GTK_TREE_VIEW_COLUMN_AUTOSIZE);
@@ -505,10 +509,10 @@ GtkWidget *admin_panel_entry_row(const char *iconStock,
 
 
 GtkWidget *make_admin_action_button(const char *labelText,
-                                           const char *stock,
-                                           const char *bgHex,
-                                           const char *prelightHex,
-                                           const char *fgHex)
+                                            const char *stock,
+                                            const char *bgHex,
+                                            const char *prelightHex,
+                                            const char *fgHex)
 {
     GtkWidget *button  = gtk_button_new();
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
@@ -527,6 +531,22 @@ GtkWidget *make_admin_action_button(const char *labelText,
     gtk_widget_set_valign(content, GTK_ALIGN_CENTER);
     gtk_container_add(GTK_CONTAINER(button), content);
     gtk_widget_set_size_request(button, -1, 36);
+    style_action_button(button, bgHex, prelightHex, fgHex);
+    return button;
+}
+
+
+GtkWidget *make_icon_action_button(const char *stock,
+                                          const char *tooltip,
+                                          const char *bgHex,
+                                          const char *prelightHex,
+                                          const char *fgHex)
+{
+    GtkWidget *button = gtk_button_new();
+    GtkWidget *icon   = gtk_image_new_from_icon_name(stock, GTK_ICON_SIZE_BUTTON);
+    gtk_container_add(GTK_CONTAINER(button), icon);
+    gtk_widget_set_size_request(button, 36, 36);
+    gtk_widget_set_tooltip_text(button, tooltip);
     style_action_button(button, bgHex, prelightHex, fgHex);
     return button;
 }

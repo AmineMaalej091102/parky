@@ -104,11 +104,13 @@ void refresh_admin_tables(UiState *state)
             gtk_list_store_set(targetStore, &iter, 0, value, 1,
                                state->data->users[i].name, 2,
                                state->data->users[i].email, 3,
-                               assigned, -1);
+                               assigned, 4,
+                               (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
         } else {
             gtk_list_store_set(targetStore, &iter, 0, value, 1,
                                state->data->users[i].name, 2,
-                               state->data->users[i].email, -1);
+                               state->data->users[i].email, 3,
+                               (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
         }
     }
     tree_select_id(state->adminUsers, usersSelId);
@@ -144,7 +146,8 @@ void refresh_admin_tables(UiState *state)
         gtk_list_store_set(store, &iter, 0, value, 1,
                            displayName, 2,
                            displayZone, 3, total,
-                           4, available, 5, price, 6, agentName, -1);
+                           4, available, 5, price, 6, agentName, 7,
+                           (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
     }
     tree_select_id(state->adminParkings, parkingsSelId);
 
@@ -167,7 +170,8 @@ void refresh_admin_tables(UiState *state)
         gtk_list_store_set(store, &iter, 0, value, 1,
                            from, 2, state->data->complaints[i].subject, 3,
                            state->data->complaints[i].status == 2 ?
-                           "Resolved" : "Open", -1);
+                           "Resolved" : "Open", 4,
+                           (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
     }
     tree_select_id(state->adminComplaints, complaintsSelId);
 
@@ -250,7 +254,8 @@ void refresh_admin_tables(UiState *state)
             gtk_list_store_set(occupancyStore, &iter, 0,
                                displayName, 1,
                                capacityText, 2, occupiedText, 3, revenueText,
-                               4, agentName, -1);
+                               4, agentName, 5,
+                               (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9", -1);
         }
     }
 
@@ -1040,7 +1045,6 @@ GtkWidget *admin_view(UiState *state)
     GtkWidget *addAgent, *editAgent, *deleteAgent, *assignAgent;
     GtkWidget *addParking, *updateParking, *deleteParking;
     GtkWidget *resolveComplaint, *deleteComplaint;
-    GtkWidget *actionsGrid;
     GtkWidget *detailScroller;
 
     const char *userTitles[]    = {"ID", "Username", "Email"};
@@ -1136,10 +1140,10 @@ GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(occupancyHeader), occupancyTitle,
                        TRUE, TRUE, 0);
     {
-        GtkWidget *exportBtn = make_admin_action_button(
-            "Export CSV", "document-save-symbolic",
+        GtkWidget *exportBtn = make_icon_action_button(
+            "document-save-symbolic", "Export occupancy report (CSV)",
             "#1F5FBF", "#174AA0", "#FFFFFF");
-        gtk_widget_set_size_request(exportBtn, -1, 32);
+        gtk_widget_set_size_request(exportBtn, 36, 36);
         g_signal_connect(exportBtn, "clicked",
                          G_CALLBACK(export_csv_clicked), state);
         gtk_box_pack_start(GTK_BOX(occupancyHeader), exportBtn,
@@ -1208,18 +1212,21 @@ GtkWidget *admin_view(UiState *state)
                                              &state->adminCitizenPassword),
                        FALSE, FALSE, 2);
 
-    addUser    = make_admin_action_button("Add",    "list-add-symbolic",
-                                          "#287A4D", "#1A5C38", "#FFFFFF");
-    editUser   = make_admin_action_button("Edit",   "document-edit-symbolic",
-                                          "#1F5FBF", "#174AA0", "#FFFFFF");
-    deleteUser = make_admin_action_button("Delete", "edit-delete-symbolic",
-                                          "#B33A3A", "#8B2929", "#FFFFFF");
-    gtk_widget_set_tooltip_text(addUser,    "Add new citizen");
-    gtk_widget_set_tooltip_text(editUser,   "Edit selected citizen");
-    gtk_widget_set_tooltip_text(deleteUser, "Delete selected citizen");
+addUser    = make_icon_action_button("list-add-symbolic",
+                                           "Add new citizen",
+                                           "#287A4D", "#1A5C38", "#FFFFFF");
+    editUser   = make_icon_action_button("document-edit-symbolic",
+                                           "Edit selected citizen",
+                                           "#1F5FBF", "#174AA0", "#FFFFFF");
+    deleteUser = make_icon_action_button("edit-delete-symbolic",
+                                           "Delete selected citizen",
+                                           "#B33A3A", "#8B2929", "#FFFFFF");
+    gtk_widget_set_size_request(addUser, 48, 36);
+    gtk_widget_set_size_request(editUser, 48, 36);
+    gtk_widget_set_size_request(deleteUser, 48, 36);
 
     {
-        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         gtk_box_pack_start(GTK_BOX(actionsRow), addUser,    FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), editUser,   FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), deleteUser, FALSE, FALSE, 0);
@@ -1313,35 +1320,33 @@ GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(agentsPanelBox), parkingCombo,
                        FALSE, FALSE, 2);
 
-    addAgent    = make_admin_action_button("Add",    "list-add-symbolic",
-                                           "#287A4D", "#1A5C38", "#FFFFFF");
-    editAgent   = make_admin_action_button("Edit",   "document-edit-symbolic",
-                                           "#1F5FBF", "#174AA0", "#FFFFFF");
-    deleteAgent = make_admin_action_button("Delete", "edit-delete-symbolic",
-                                           "#B33A3A", "#8B2929", "#FFFFFF");
-    assignAgent = make_admin_action_button("Assign", "emblem-ok-symbolic",
-                                           "#F2A900", "#D97706", "#1B2A4A");
-    gtk_widget_set_tooltip_text(addAgent,    "Add new parking agent");
-    gtk_widget_set_tooltip_text(editAgent,   "Edit selected agent");
-    gtk_widget_set_tooltip_text(deleteAgent, "Delete selected agent");
-    gtk_widget_set_tooltip_text(assignAgent,
-                                "Assign selected agent to parking");
+addAgent    = make_icon_action_button("list-add-symbolic",
+                                            "Add new parking agent",
+                                            "#287A4D", "#1A5C38", "#FFFFFF");
+    editAgent   = make_icon_action_button("document-edit-symbolic",
+                                            "Edit selected agent",
+                                            "#1F5FBF", "#174AA0", "#FFFFFF");
+    deleteAgent = make_icon_action_button("edit-delete-symbolic",
+                                            "Delete selected agent",
+                                            "#B33A3A", "#8B2929", "#FFFFFF");
+    assignAgent = make_icon_action_button("emblem-ok-symbolic",
+                                            "Assign selected agent to parking",
+                                            "#F2A900", "#D97706", "#1B2A4A");
+    gtk_widget_set_size_request(addAgent, 48, 36);
+    gtk_widget_set_size_request(editAgent, 48, 36);
+    gtk_widget_set_size_request(deleteAgent, 48, 36);
+    gtk_widget_set_size_request(assignAgent, 48, 36);
 
-    /* Clean 2x2 grid: the 4th button (Assign) can never be clipped
-       by the right edge of the 280px card. */
-    actionsGrid = gtk_grid_new();
-    gtk_grid_set_row_spacing(GTK_GRID(actionsGrid), 6);
-    gtk_grid_set_column_spacing(GTK_GRID(actionsGrid), 6);
-    gtk_widget_set_size_request(addAgent,    116, 34);
-    gtk_widget_set_size_request(editAgent,   116, 34);
-    gtk_widget_set_size_request(deleteAgent, 116, 34);
-    gtk_widget_set_size_request(assignAgent, 116, 34);
-    gtk_grid_attach(GTK_GRID(actionsGrid), addAgent,    0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(actionsGrid), editAgent,   1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(actionsGrid), deleteAgent, 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(actionsGrid), assignAgent, 1, 1, 1, 1);
-    gtk_box_pack_start(GTK_BOX(agentsPanelBox), actionsGrid,
-                       FALSE, FALSE, 6);
+    {
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        gtk_box_pack_start(GTK_BOX(actionsRow), addAgent,    FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(actionsRow), editAgent,   FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(actionsRow), deleteAgent, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(actionsRow), assignAgent, FALSE, FALSE, 0);
+        gtk_widget_set_halign(actionsRow, GTK_ALIGN_CENTER);
+        gtk_box_pack_start(GTK_BOX(agentsPanelBox), actionsRow,
+                           FALSE, FALSE, 6);
+    }
 
     agentsPanelCard = make_admin_panel_card(agentsPanelBox, 280);
     gtk_box_pack_start(GTK_BOX(agentsTab), agentsPanelCard, FALSE, FALSE, 0);
@@ -1411,18 +1416,21 @@ GtkWidget *admin_view(UiState *state)
                                              &state->adminParkingAvailable),
                        FALSE, FALSE, 2);
 
-    addParking    = make_admin_action_button("Add",    "list-add-symbolic",
-                                             "#287A4D", "#1A5C38", "#FFFFFF");
-    updateParking = make_admin_action_button("Edit",   "document-edit-symbolic",
-                                             "#1F5FBF", "#174AA0", "#FFFFFF");
-    deleteParking = make_admin_action_button("Delete", "edit-delete-symbolic",
-                                             "#B33A3A", "#8B2929", "#FFFFFF");
-    gtk_widget_set_tooltip_text(addParking,    "Add new parking");
-    gtk_widget_set_tooltip_text(updateParking, "Update selected parking");
-    gtk_widget_set_tooltip_text(deleteParking, "Delete selected parking");
+addParking    = make_icon_action_button("list-add-symbolic",
+                                               "Add new parking",
+                                               "#287A4D", "#1A5C38", "#FFFFFF");
+    updateParking = make_icon_action_button("document-edit-symbolic",
+                                               "Update selected parking",
+                                               "#1F5FBF", "#174AA0", "#FFFFFF");
+    deleteParking = make_icon_action_button("edit-delete-symbolic",
+                                               "Delete selected parking",
+                                               "#B33A3A", "#8B2929", "#FFFFFF");
+    gtk_widget_set_size_request(addParking, 48, 36);
+    gtk_widget_set_size_request(updateParking, 48, 36);
+    gtk_widget_set_size_request(deleteParking, 48, 36);
 
     {
-        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         gtk_box_pack_start(GTK_BOX(actionsRow), addParking,    FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), updateParking, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), deleteParking, FALSE, FALSE, 0);
@@ -1489,17 +1497,17 @@ GtkWidget *admin_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(complaintPanelBox), detailScroller,
                        TRUE, TRUE, 4);
 
-    resolveComplaint = make_admin_action_button(
-        "Resolve", "emblem-ok-symbolic", "#287A4D", "#1A5C38", "#FFFFFF");
-    deleteComplaint  = make_admin_action_button(
-        "Delete",  "edit-delete-symbolic", "#B33A3A", "#8B2929", "#FFFFFF");
-    gtk_widget_set_tooltip_text(resolveComplaint,
-                                "Resolve selected complaint");
-    gtk_widget_set_tooltip_text(deleteComplaint,
-                                "Delete selected complaint");
+    resolveComplaint = make_icon_action_button(
+        "emblem-ok-symbolic", "Resolve selected complaint",
+        "#287A4D", "#1A5C38", "#FFFFFF");
+    deleteComplaint  = make_icon_action_button(
+        "edit-delete-symbolic", "Delete selected complaint",
+        "#B33A3A", "#8B2929", "#FFFFFF");
+    gtk_widget_set_size_request(resolveComplaint, 48, 36);
+    gtk_widget_set_size_request(deleteComplaint, 48, 36);
 
     {
-        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *actionsRow   = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         gtk_box_pack_start(GTK_BOX(actionsRow), resolveComplaint,
                            FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(actionsRow), deleteComplaint,

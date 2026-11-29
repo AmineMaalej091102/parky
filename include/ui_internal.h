@@ -151,7 +151,12 @@ GtkWidget *admin_panel_entry_row(const char *icon,
                                  const char *placeholder,
                                  GtkWidget **entry);
 GtkWidget *make_admin_action_button(const char *labelText,
-                                    const char *icon,
+                                     const char *icon,
+                                     const char *bgHex,
+                                     const char *prelightHex,
+                                     const char *fgHex);
+GtkWidget *make_icon_action_button(const char *icon,
+                                    const char *tooltip,
                                     const char *bgHex,
                                     const char *prelightHex,
                                     const char *fgHex);

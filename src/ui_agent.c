@@ -244,6 +244,7 @@ static void refresh_agent_reservations_and_hero(UiState *state)
                            4, serviceText,
                            5, totalText,
                            6, statusMarkup,
+                           7, (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9",
                            -1);
         if (selectedId > 0 && res->id == selectedId)
             gtk_tree_selection_select_iter(selection, &iter);
@@ -286,6 +287,7 @@ void refresh_agent_tables(UiState *state)
                            2, displayDesc,
                            3, priceText,
                            4, statusMarkup,
+                           5, (i % 2 == 0) ? "#FFFFFF" : "#EEF3F9",
                            -1);
     }
 }
@@ -736,10 +738,10 @@ GtkWidget *agent_view(UiState *state)
                        TRUE, TRUE, 0);
 
     state->agentSpotPlusBtn = make_agent_button(
-        "+1 Free Spot", "list-add-symbolic",
+        "Free Spot", "list-add-symbolic",
         "#10B981", "#059669", "#FFFFFF", 160, 48);
     state->agentSpotMinusBtn = make_agent_button(
-        "-1 Spot Occupied", "list-remove-symbolic",
+        "Spot Occupied", "list-remove-symbolic",
         "#EF4444", "#DC2626", "#FFFFFF", 178, 48);
     gtk_box_pack_start(GTK_BOX(heroButtons), state->agentSpotPlusBtn,
                        FALSE, FALSE, 0);
@@ -773,20 +775,23 @@ GtkWidget *agent_view(UiState *state)
         "<span foreground='#475569'>Select a reservation in the list, "
         "then tap Approve or Reject.</span>");
     gtk_label_set_line_wrap(GTK_LABEL(resPanelHint), TRUE);
+    gtk_label_set_max_width_chars(GTK_LABEL(resPanelHint), 28);
     gtk_label_set_xalign(GTK_LABEL(resPanelHint), 0.0);
     gtk_label_set_yalign(GTK_LABEL(resPanelHint), 0.5);
-    gtk_widget_set_size_request(resPanelHint, 224, -1);
+    /* gtk_widget_set_size_request(resPanelHint, 224, -1);  // removed to allow wrapping */
 
-    approveBtn = make_agent_button(
-        "Approve", "emblem-ok-symbolic", "#10B981", "#059669", "#FFFFFF", -1, 48);
-    rejectBtn = make_agent_button(
-        "Reject", "process-stop-symbolic", "#EF4444", "#DC2626", "#FFFFFF", -1, 48);
+    approveBtn = make_icon_button("emblem-ok-symbolic", "Approve selected reservation");
+    rejectBtn = make_icon_button("process-stop-symbolic", "Reject selected reservation");
+    style_action_button(approveBtn, "#10B981", "#059669", "#FFFFFF");
+    style_action_button(rejectBtn, "#EF4444", "#DC2626", "#FFFFFF");
+    gtk_widget_set_size_request(approveBtn, 40, 40);
+    gtk_widget_set_size_request(rejectBtn, 40, 40);
 
     gtk_box_pack_start(GTK_BOX(resPanelBox), resPanelTitle, FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(resPanelBox), resPanelHint, FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(resPanelBox), approveBtn, FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(resPanelBox), rejectBtn, FALSE, FALSE, 4);
-    resPanelCard = make_white_card(260, resPanelBox);
+    resPanelCard = make_white_card(240, resPanelBox);
     gtk_box_pack_start(GTK_BOX(reservationsTab), resPanelCard, FALSE, FALSE, 0);
     resTabLabel = make_stock_tab("Reservations", "view-list-symbolic");
     gtk_widget_show_all(resTabLabel);
@@ -842,7 +847,7 @@ GtkWidget *agent_view(UiState *state)
     gtk_box_pack_start(GTK_BOX(svcPanelBox), svcActions,
                        FALSE, FALSE, 8);
 
-    svcPanelCard = make_white_card(260, svcPanelBox);
+    svcPanelCard = make_white_card(240, svcPanelBox);
     gtk_box_pack_start(GTK_BOX(servicesTab), svcPanelCard, FALSE, FALSE, 0);
     svcTabLabel = make_stock_tab("Services", "preferences-system-symbolic");
     gtk_widget_show_all(svcTabLabel);

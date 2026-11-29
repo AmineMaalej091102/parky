@@ -1,4 +1,6 @@
-- **Active Release:** v3.0.0 — Lot V3.5 complete (CSS polish, status bar removed, display formatting).
-- **ui.c:** Bottom GtkStatusbar removed entirely (widget, UiState field, set_status helper, all call sites); format_display_text helper moved here and applied to parking names/zones/review comments in tables, combos, and labels.
-- **ui_theme.c:** New CSS — #auth-card (white, 14px radius, #CBD5E1 border), 8px radius on entries/buttons/combobox/textviews, 10px on cards + .kpi-tile, .form-textview (1px #CBD5E1 border, 8px padding), treeview row separators #E2E8F0, row:hover #EEF4FB, selected #DBEAFE; horizontal grid lines set on every GtkTreeView.
+- **Active Release:** v3.0.0 — Lot V3.7 complete (Centered admin action buttons, slim 240px agent sidebar, guaranteed zebra table rows).
+- **ui_theme.c:** TreeView factory adds hidden cell-background column; CSS uses flat rows (`border-radius: 0px`), hover (`#E2E8F0`), selection (`#DBEAFE`/`#0F172A`); nth-child CSS removed (GTK3 limitation).
+- **ui_admin.c:** All action buttons (Add/Edit/Delete/Assign/Resolve) in centered horizontal GtkBox (spacing=10, 48x36px) under inputs; every list store now sets cell-background column to `#FFFFFF` (even) / `#EEF3F9` (odd).
+- **ui_agent.c:** Reservation Actions & Service Details sidebars constrained to 240px (`hexpand=FALSE`); helper label wraps with `max-width-chars=28`; both tables get cell-background zebra striping.
+- **ui_citoyen.c:** Available Parkings, My Reservations, Community Reviews tables all receive cell-background column for guaranteed alternating rows.
 - **Verified:** make (6 modules) zero warnings -Wall -Wextra; make test 22/22; make bench OK; Xvfb boot clean with no CSS parse errors.
