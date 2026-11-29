@@ -1,7 +1,8 @@
 # Project: Parky (Portfolio Revival)
 - **Domain:** Desktop Parking & Services Management System (Roles: Admin, Parking Agent, Citizen).
 - **Features:** CRUD users/parkings/agents, agent-parking assignment, real-time spot status, parking services, reservations, reviews, complaints (réclamations), + bonus (billing/tariffs, occupancy stats, multi-criteria search/filter).
-- **Tech Stack:** C99, GTK+ 3, binary .dat persistence, Ubuntu 22.04 build environment.
+- **Tech Stack:** C99, GTK+ 3 (Ubuntu 22.04), binary .dat persistence, Cairo analytics.
+- **UI Architecture (v3.0.0):** src/ui.c split into role-based modules sharing include/ui_internal.h (UiState + shared builders/dialog helpers): ui_theme.c (GtkCssProvider theme + widget builders), ui_auth.c (sign-in/up + strength meter), ui_admin.c (5 tabs, Cairo chart, CSV export), ui_agent.c (3 tabs, live spot counters), ui_citoyen.c (booking, HTML receipt), ui.c (lean shell: 1180x740 window, session header, view switcher). All icons use verified Adwaita -symbolic names.
 - **Environment Constraints (STRICT):**
   - Host: Windows + WSL2 + Docker Desktop (Ubuntu 22.04 dual boot must remain untouched).
   - NEVER suggest VMware, VirtualBox, Vagrant, or a new WSL distro.

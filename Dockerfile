@@ -8,9 +8,12 @@ RUN apt-get update \
         pkg-config \
         libgtk-3-dev \
         adwaita-icon-theme \
+        hicolor-icon-theme \
+        librsvg2-common \
         cppcheck \
         python3 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && gtk-update-icon-cache -f /usr/share/icons/Adwaita
 
 ENV DISPLAY=:0
 

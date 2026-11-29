@@ -1,5 +1,5 @@
-- **Active Release:** v3.0.0 — Lot V3.3 complete (Cairo chart, CSV/HTML exports, Adwaita icons).
-- **Dockerfile:** Added adwaita-icon-theme so GTK+ 3 named icons (document-save, document-print, etc.) render in the minimal image.
-- **ui.c (Admin):** Native Cairo bar chart (170px GtkDrawingArea, "draw" signal) comparing Occupancy % (#10B981) and Revenue TND (#1B2A4A) per parking; Export CSV button (document-save) writes parky_occupancy_report.csv via a SAVE file chooser.
-- **ui.c (Citizen):** Export Receipt (HTML) button (document-print) beside Cancel Reservation writes a styled self-contained parky_receipt.html invoice (PARKY header, spot, date/time, extra service, total TND, status).
-- **Verified:** make, make test (22/22), make bench with zero warnings under -Wall -Wextra -std=c99; chart redraws on the 2s admin timer.
+- **Active Release:** v3.0.0 — Lot V3.4 complete (modular UI + icon stack hardening).
+- **Dockerfile:** Added librsvg2-common (SVG icon rendering) + hicolor-icon-theme; image build now runs gtk-update-icon-cache -f /usr/share/icons/Adwaita.
+- **Modularized ui.c (5,343 lines) into 6 files around include/ui_internal.h (UiState + shared prototypes):** ui_theme.c (CSS + builders + dialogs), ui_auth.c (sign-in/up + strength meter), ui_admin.c (5 tabs, Cairo chart, CSV export), ui_agent.c (3 tabs, counters), ui_citoyen.c (booking, HTML receipt), ui.c (246-line shell).
+- **Icons:** All icon names migrated to verified Adwaita -symbolic names (mail-unread for email, emblem-ok, system-log-out, system-search, x-office-calendar for the picker, preferences-system-time for the clock).
+- **Verified:** make (6 modules) zero warnings -std=c99 -Wall -Wextra; make test 22/22; make bench OK; ubuntu:22.04 image build + Xvfb GUI boot clean.
