@@ -1,4 +1,6 @@
-- **Active Release:** v2.0.0 — complete.
-- **Portfolio README:** Updated badges, v1-to-v2 architecture table, binary persistence and dynamic memory documentation, and the I/O benchmark trade-off.
-- **CI/CD showcase:** Added Jenkins and SonarQube screenshots and documented Docker, headless checks, cppcheck Generic Issue import, and quality gate results.
-- **Preserved:** Existing UI screenshot gallery and Quick Start instructions; progress file is exactly four lines.
+- **Active Release:** v3.0.0 — Complete. README.md updated with v3.0.0 badges, 3-version evolution matrix, visual preview gallery, and Ubuntu 22.04 + Docker Quick-Start.
+- **ui_theme.c:** TreeView factory adds hidden cell-background column; CSS uses flat rows (`border-radius: 0px`), hover (`#E2E8F0`), selection (`#DBEAFE`/`#0F172A`); nth-child CSS removed (GTK3 limitation).
+- **ui_admin.c:** All action buttons (Add/Edit/Delete/Assign/Resolve) in centered horizontal GtkBox (spacing=10, 48x36px) under inputs; every list store now sets cell-background column to `#FFFFFF` (even) / `#EEF3F9` (odd).
+- **ui_agent.c:** Reservation Actions & Service Details sidebars constrained to 240px (`hexpand=FALSE`); helper label wraps with `max-width-chars=28`; both tables get cell-background zebra striping.
+- **ui_citoyen.c:** Available Parkings, My Reservations, Community Reviews tables all receive cell-background column for guaranteed alternating rows.
+- **Verified:** make (6 modules) zero warnings -Wall -Wextra; make test 22/22; make bench OK; Xvfb boot clean with no CSS parse errors.

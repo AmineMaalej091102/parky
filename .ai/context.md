@@ -1,12 +1,14 @@
-﻿# Project: Parky (Portfolio Revival)
+# Project: Parky (Portfolio Revival)
 - **Domain:** Desktop Parking & Services Management System (Roles: Admin, Parking Agent, Citizen).
-- **Features:** CRUD users/parkings/agents, agent-parking assignment, real-time spot status, parking services, reservations, reviews, complaints (éclamations), + bonus (billing/tariffs, occupancy stats, multi-criteria search/filter).
-- **Tech Stack:** C, GTK+ 2, Glade 2.12.2 (legacy 2007 UI builder).
+- **Features:** CRUD users/parkings/agents, agent-parking assignment, real-time spot status, parking services, reservations, reviews, complaints (réclamations), + bonus (billing/tariffs, occupancy stats, multi-criteria search/filter).
+- **Tech Stack:** C99, GTK+ 3 (Ubuntu 22.04), binary .dat persistence, Cairo analytics.
+- **UI Architecture (v3.0.0):** src/ui.c split into role-based modules sharing include/ui_internal.h (UiState + shared builders/dialog helpers): ui_theme.c (GtkCssProvider theme + widget builders), ui_auth.c (sign-in/up + strength meter), ui_admin.c (5 tabs, Cairo chart, CSV export), ui_agent.c (3 tabs, live spot counters), ui_citoyen.c (booking, HTML receipt), ui.c (lean shell: 1180x740 window, session header, view switcher). All icons use verified Adwaita -symbolic names.
 - **Environment Constraints (STRICT):**
   - Host: Windows + WSL2 + Docker Desktop (Ubuntu 22.04 dual boot must remain untouched).
   - NEVER suggest VMware, VirtualBox, Vagrant, or a new WSL distro.
-  - Run/build inside Docker (ubuntu:18.04 + Glade 2.12.2 compiled from source + libgtk2.0-dev + gcc) via WSLg GUI.
+  - Run/build inside Docker (ubuntu:22.04 + build-essential + pkg-config + libgtk-3-dev + cppcheck + python3) via WSLg GUI.
 - **Git & Release Roadmap:**
-  - Fresh clean GitHub repo (main, dev, eat/*). Conventional Commits (eat:, efactor:, docs:, chore:).
+  - Fresh clean GitHub repo (main, dev, feat/*). Conventional Commits (feat:, refactor:, docs:, chore:).
   - **v1.0.0:** Authentic legacy C/GTK2 code, .txt ASCII persistence, static arrays / O(n) search, clean folder structure, Dockerized, recruiter-ready README.
-  - **v2.0.0:** Refactored modular C, binary persistence (.dat via write/read), dynamic data structures (linked lists/hash), memory safety (malloc/ree).
+  - **v2.0.0:** Refactored modular C, binary persistence (.dat via fwrite/fread), dynamic data structures (linked lists/hash), memory safety (malloc/free).
+  - **v3.0.0:** Modernized build environment (Ubuntu 22.04 + GTK+ 3 replacing legacy Ubuntu 18.04 + GTK+ 2/Glade), no runtime Glade dependency.
