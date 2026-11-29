@@ -1,5 +1,4 @@
-- **Active Release:** v3.0.0 — Lot V3.4 complete (modular UI + icon stack hardening).
-- **Dockerfile:** Added librsvg2-common (SVG icon rendering) + hicolor-icon-theme; image build now runs gtk-update-icon-cache -f /usr/share/icons/Adwaita.
-- **Modularized ui.c (5,343 lines) into 6 files around include/ui_internal.h (UiState + shared prototypes):** ui_theme.c (CSS + builders + dialogs), ui_auth.c (sign-in/up + strength meter), ui_admin.c (5 tabs, Cairo chart, CSV export), ui_agent.c (3 tabs, counters), ui_citoyen.c (booking, HTML receipt), ui.c (246-line shell).
-- **Icons:** All icon names migrated to verified Adwaita -symbolic names (mail-unread for email, emblem-ok, system-log-out, system-search, x-office-calendar for the picker, preferences-system-time for the clock).
-- **Verified:** make (6 modules) zero warnings -std=c99 -Wall -Wextra; make test 22/22; make bench OK; ubuntu:22.04 image build + Xvfb GUI boot clean.
+- **Active Release:** v3.0.0 — Lot V3.5 complete (CSS polish, status bar removed, display formatting).
+- **ui.c:** Bottom GtkStatusbar removed entirely (widget, UiState field, set_status helper, all call sites); format_display_text helper moved here and applied to parking names/zones/review comments in tables, combos, and labels.
+- **ui_theme.c:** New CSS — #auth-card (white, 14px radius, #CBD5E1 border), 8px radius on entries/buttons/combobox/textviews, 10px on cards + .kpi-tile, .form-textview (1px #CBD5E1 border, 8px padding), treeview row separators #E2E8F0, row:hover #EEF4FB, selected #DBEAFE; horizontal grid lines set on every GtkTreeView.
+- **Verified:** make (6 modules) zero warnings -Wall -Wextra; make test 22/22; make bench OK; Xvfb boot clean with no CSS parse errors.

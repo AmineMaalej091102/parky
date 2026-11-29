@@ -118,6 +118,8 @@ void refresh_admin_tables(UiState *state)
     gtk_list_store_clear(store);
     for (i = 0; i < state->data->parkingCount; ++i) {
         char total[32], available[32], price[32];
+        char displayName[PARKY_NAME_LENGTH];
+        char displayZone[PARKY_TEXT_LENGTH];
         const char *agentName = "Unassigned";
         int j;
         snprintf(total, sizeof(total), "%d",
@@ -125,6 +127,10 @@ void refresh_admin_tables(UiState *state)
         snprintf(available, sizeof(available), "%d",
                  state->data->parkings[i].availableSpots);
         snprintf(price, sizeof(price), "2.00 TND/hr");
+        format_display_text(displayName, sizeof(displayName),
+                            state->data->parkings[i].name);
+        format_display_text(displayZone, sizeof(displayZone),
+                            state->data->parkings[i].address);
         for (j = 0; j < state->data->userCount; ++j) {
             if (state->data->users[j].role == USER_AGENT &&
                 state->data->users[j].assignedParkingId ==
@@ -136,8 +142,8 @@ void refresh_admin_tables(UiState *state)
         gtk_list_store_append(store, &iter);
         snprintf(value, sizeof(value), "%d", state->data->parkings[i].id);
         gtk_list_store_set(store, &iter, 0, value, 1,
-                           state->data->parkings[i].name, 2,
-                           state->data->parkings[i].address, 3, total,
+                           displayName, 2,
+                           displayZone, 3, total,
                            4, available, 5, price, 6, agentName, -1);
     }
     tree_select_id(state->adminParkings, parkingsSelId);
@@ -223,7 +229,10 @@ void refresh_admin_tables(UiState *state)
                 state->data->parkings[i].availableSpots;
             const char *agentName = "Unassigned";
             char capacityText[32], occupiedText[32], revenueText[32];
+            char displayName[PARKY_NAME_LENGTH];
             int j;
+            format_display_text(displayName, sizeof(displayName),
+                                state->data->parkings[i].name);
             for (j = 0; j < state->data->userCount; ++j) {
                 if (state->data->users[j].role == USER_AGENT &&
                     state->data->users[j].assignedParkingId ==
@@ -239,7 +248,7 @@ void refresh_admin_tables(UiState *state)
                      occupied * 2.0);
             gtk_list_store_append(occupancyStore, &iter);
             gtk_list_store_set(occupancyStore, &iter, 0,
-                               state->data->parkings[i].name, 1,
+                               displayName, 1,
                                capacityText, 2, occupiedText, 3, revenueText,
                                4, agentName, -1);
         }
@@ -716,6 +725,9 @@ static GtkWidget *make_kpi_pill(const char *caption, GtkWidget **valueLabel,
 
     snprintf(pillName, sizeof(pillName), "parky-pill-%d", ++ui_css_widget_counter);
     gtk_widget_set_name(event, pillName);
+    /* Rounded 10px corners come from the shared .kpi-tile CSS rule. */
+    gtk_style_context_add_class(gtk_widget_get_style_context(event),
+                                "kpi-tile");
     snprintf(pillCss, sizeof(pillCss), "#%s { background-color: %s; }",
              pillName, pillColorHex);
     {
@@ -1252,9 +1264,13 @@ GtkWidget *admin_view(UiState *state)
                        TRUE, TRUE, 0);
 
     gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(parkingCombo), "Unassigned");
-    for (i = 0; i < state->data->parkingCount; ++i)
+    for (i = 0; i < state->data->parkingCount; ++i) {
+        char displayName[PARKY_NAME_LENGTH];
+        format_display_text(displayName, sizeof(displayName),
+                            state->data->parkings[i].name);
         gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(parkingCombo),
-                                  state->data->parkings[i].name);
+                                  displayName);
+    }
     gtk_combo_box_set_active(GTK_COMBO_BOX(parkingCombo), 0);
     state->adminAgentParking = parkingCombo;
 

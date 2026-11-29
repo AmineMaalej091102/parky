@@ -2,6 +2,26 @@
  * sign-out, and the role-based view switcher. */
 #include "ui_internal.h"
 
+/* Human-readable display formatting: turns storage underscores into
+   spaces for parking names, zones, and review comments. Storage values
+   in the binary .dat files are never altered. */
+void format_display_text(char *dst, size_t size, const char *src)
+{
+    size_t i = 0;
+    if (size == 0)
+        return;
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    while (src[i] != '\0' && i + 1 < size) {
+        dst[i] = (src[i] == '_') ? ' ' : src[i];
+        ++i;
+    }
+    dst[i] = '\0';
+}
+
+
 static void sign_out(UiState *state)
 {
     stop_agent_realtime_timer(state);
@@ -12,7 +32,6 @@ static void sign_out(UiState *state)
     gtk_entry_set_text(GTK_ENTRY(state->loginEmail), "");
     gtk_entry_set_text(GTK_ENTRY(state->loginPassword), "");
     set_page(state, 0);
-    set_status(state, "Signed out");
 }
 
 
@@ -122,12 +141,6 @@ GtkWidget *make_dashboard_header(UiState *state, const char *role)
 }
 
 
-void set_status(UiState *state, const char *message)
-{
-    gtk_statusbar_push(GTK_STATUSBAR(state->status), 1, message);
-}
-
-
 void refresh_dashboard_identity(UiState *state)
 {
     char identityText[128];
@@ -227,11 +240,9 @@ int ui_run(ParkyData *data, int argc, char **argv)
                              make_stock_tab("Sign Up",
                                             "list-add-symbolic"));
 
-    state.status = gtk_statusbar_new();
     {
         GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
         gtk_box_pack_start(GTK_BOX(root), state.notebook, TRUE, TRUE, 0);
-        gtk_box_pack_start(GTK_BOX(root), state.status, FALSE, FALSE, 0);
         gtk_container_add(GTK_CONTAINER(window), root);
         state.root = root;
     }
@@ -239,7 +250,6 @@ int ui_run(ParkyData *data, int argc, char **argv)
     gtk_widget_set_name(window, "parky-window");
     load_parky_css();
     gtk_widget_show_all(window);
-    set_status(&state, "Parky ready");
     gtk_main();
     return 0;
 }

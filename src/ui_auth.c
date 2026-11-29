@@ -58,9 +58,11 @@ static GtkWidget *account_entry_row(const char *iconStock,
         iconStock, GTK_ICON_SIZE_BUTTON);
     GtkWidget *text = gtk_entry_new();
     gtk_widget_set_size_request(icon, 20, 20);
-    gtk_widget_set_size_request(text, 240, 34);
+    gtk_widget_set_size_request(text, 300, 38);
     gtk_entry_set_alignment(GTK_ENTRY(text), 0.5);
     gtk_entry_set_visibility(GTK_ENTRY(text), TRUE);
+    /* Center the icon + input pair on the card for symmetric alignment. */
+    gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
     gtk_box_pack_start(GTK_BOX(box), icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), text, FALSE, FALSE, 0);
     *entry = text;
@@ -75,7 +77,7 @@ static GtkWidget *make_auth_row(const char *iconStock,
 {
     GtkWidget *row = account_entry_row(iconStock, entry);
     GtkWidget *text = *entry;
-    gtk_widget_set_size_request(text, 320, 38);
+    gtk_widget_set_size_request(text, 300, 38);
     if (sizeGroup != NULL)
         gtk_size_group_add_widget(sizeGroup, text);
     gtk_entry_set_placeholder_text(GTK_ENTRY(text), placeholder);
@@ -86,9 +88,10 @@ static GtkWidget *make_auth_row(const char *iconStock,
 static GtkWidget *rounded_card(int width)
 {
     GtkWidget *card = gtk_frame_new(NULL);
-    gtk_frame_set_shadow_type(GTK_FRAME(card), GTK_SHADOW_ETCHED_IN);
+    /* Rounded white surface is drawn by the #auth-card CSS rule. */
+    gtk_widget_set_name(card, "auth-card");
     gtk_widget_set_size_request(card, width, -1);
-    gtk_container_set_border_width(GTK_CONTAINER(card), 24);
+    gtk_container_set_border_width(GTK_CONTAINER(card), 28);
     return card;
 }
 
@@ -334,7 +337,6 @@ static void login_clicked(GtkWidget *widget, gpointer user_data)
                      email[0] == '\0' || password[0] == '\0'
                      ? "Enter both your email and password before signing in."
                      : "Credentials must be at least 3 characters and cannot contain spaces or '|' separators.");
-        set_status(state, "Login validation failed");
         return;
     }
 
@@ -360,7 +362,6 @@ static void login_clicked(GtkWidget *widget, gpointer user_data)
                 set_page(state, 3);
                 start_citizen_realtime_timer(state);
             }
-            set_status(state, "Login successful");
             return;
         }
     }
@@ -368,11 +369,9 @@ static void login_clicked(GtkWidget *widget, gpointer user_data)
     if (!emailFound) {
         show_message(state, GTK_MESSAGE_ERROR, "Unknown account",
                      "No PARKY account uses this email. Check the address or register as a citizen.");
-        set_status(state, "Unknown account");
     } else {
         show_message(state, GTK_MESSAGE_ERROR, "Incorrect password",
                      "The email is valid, but the password is not. Please try again.");
-        set_status(state, "Incorrect password");
     }
 }
 
@@ -491,9 +490,9 @@ GtkWidget *signup_view(UiState *state)
                                      &state->signupPassword,
                                      authFields),
                        FALSE, FALSE, 0);
-    gtk_widget_set_size_request(state->signupUsername, 320, 38);
-    gtk_widget_set_size_request(state->signupEmail, 320, 38);
-    gtk_widget_set_size_request(state->signupPassword, 320, 38);
+    gtk_widget_set_size_request(state->signupUsername, 300, 38);
+    gtk_widget_set_size_request(state->signupEmail, 300, 38);
+    gtk_widget_set_size_request(state->signupPassword, 300, 38);
     gtk_entry_set_visibility(GTK_ENTRY(state->signupPassword), FALSE);
     /* ---- Strength meter (bar + label) ---- */
     {
@@ -582,8 +581,8 @@ GtkWidget *login_view(UiState *state)
                                      authFields),
                        FALSE, FALSE, 0);
     gtk_widget_set_size_request(card, 520, -1);
-    gtk_widget_set_size_request(state->loginEmail, 330, 36);
-    gtk_widget_set_size_request(state->loginPassword, 330, 36);
+    gtk_widget_set_size_request(state->loginEmail, 300, 38);
+    gtk_widget_set_size_request(state->loginPassword, 300, 38);
     gtk_entry_set_visibility(GTK_ENTRY(state->loginPassword), FALSE);
     gtk_widget_set_size_request(loginBtn, 180, 40);
     style_button_colors(loginBtn, "#1B2A4A", "#2B4478", "#FFFFFF");

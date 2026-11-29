@@ -348,19 +348,16 @@ static void adjust_agent_spot(UiState *state, int delta)
     if (parking == NULL) {
         show_dialog(NULL, GTK_MESSAGE_WARNING, "No Assigned Parking",
                     "No parking is currently assigned to your account.");
-        set_status(state, "Assigned parking not found");
         return;
     }
     if (delta > 0 && parking->availableSpots >= parking->totalSpots) {
         show_dialog(NULL, GTK_MESSAGE_INFO, "Parking Already Empty",
                     "All spots in this parking are already free.");
-        set_status(state, "All spots are already free");
         return;
     }
     if (delta < 0 && parking->availableSpots <= 0) {
         show_dialog(NULL, GTK_MESSAGE_WARNING, "Parking Full",
                     "All spots in this parking are currently occupied.");
-        set_status(state, "Parking is already full");
         return;
     }
     parking->availableSpots += delta;
@@ -370,8 +367,6 @@ static void adjust_agent_spot(UiState *state, int delta)
         refresh_agent_reservations_and_hero(state);
         refresh_citizen_tables(state);
         refresh_admin_tables(state);
-        set_status(state, delta > 0 ? "Added 1 free spot" :
-                   "Marked 1 spot occupied");
     }
 }
 
@@ -456,7 +451,6 @@ static void add_service_clicked(GtkWidget *widget, gpointer user_data)
         show_dialog(NULL, GTK_MESSAGE_INFO, "Service Added",
                     "The parking service was added.");
         refresh_agent_tables(state);
-        set_status(state, "Service added");
     } else {
         show_dialog(NULL, GTK_MESSAGE_ERROR, "Add Service Failed",
                     "PARKY could not add the parking service.");
@@ -503,7 +497,6 @@ static void edit_service_clicked(GtkWidget *widget, gpointer user_data)
         show_dialog(NULL, GTK_MESSAGE_INFO, "Service Updated",
                     "The selected parking service was updated.");
         refresh_agent_tables(state);
-        set_status(state, "Service updated");
     } else {
         show_dialog(NULL, GTK_MESSAGE_ERROR, "Update Service Failed",
                     "PARKY could not update the selected service.");
@@ -535,8 +528,6 @@ static void toggle_service_clicked(GtkWidget *widget, gpointer user_data)
     }
     if (found && agent_update_service(state->data, &service)) {
         refresh_agent_tables(state);
-        set_status(state, service.status ? "Service activated" :
-                   "Service deactivated");
     }
 }
 
@@ -562,7 +553,6 @@ static void delete_service_clicked(GtkWidget *widget, gpointer user_data)
         show_dialog(NULL, GTK_MESSAGE_INFO, "Service Deleted",
                     "The selected parking service was deleted.");
         refresh_agent_tables(state);
-        set_status(state, "Service deleted");
     } else {
         show_dialog(NULL, GTK_MESSAGE_ERROR, "Deletion Failed",
                     "The selected service could not be deleted.");
@@ -605,7 +595,6 @@ static void send_agent_complaint_clicked(GtkWidget *widget,
         show_dialog(NULL, GTK_MESSAGE_INFO, "Report Sent",
                     "Your issue report has been sent to the administrator.");
         refresh_admin_tables(state);
-        set_status(state, "Issue report sent");
     } else {
         show_dialog(NULL, GTK_MESSAGE_ERROR, "Report Failed",
                     "PARKY could not save the issue report.");
@@ -624,7 +613,6 @@ static void resolve_agent_reservation_action(UiState *state, int approved)
                     approved ?
                     "Select a reservation in the table before approving it." :
                     "Select a reservation in the table before rejecting it.");
-        set_status(state, "No reservation selected");
         return;
     }
     if (!approved &&
@@ -639,9 +627,6 @@ static void resolve_agent_reservation_action(UiState *state, int approved)
                     approved ?
                     "The selected reservation has been approved." :
                     "The selected reservation has been rejected.");
-        set_status(state, approved ?
-                   "Selected reservation approved" :
-                   "Selected reservation rejected");
     } else {
         show_dialog(NULL, GTK_MESSAGE_ERROR,
                     approved ? "Approval Failed" : "Rejection Failed",
@@ -885,6 +870,9 @@ GtkWidget *agent_view(UiState *state)
     state->agentComplaintText = gtk_text_view_new();
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(state->agentComplaintText),
                                 GTK_WRAP_WORD);
+    gtk_style_context_add_class(
+        gtk_widget_get_style_context(state->agentComplaintText),
+        "form-textview");
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(issueScroller),
                                    GTK_POLICY_AUTOMATIC,
                                    GTK_POLICY_AUTOMATIC);

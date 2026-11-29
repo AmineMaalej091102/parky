@@ -67,7 +67,6 @@ typedef struct {
     GtkWidget *signupPassword;
     GtkWidget *signupStrengthBar;   /* GtkProgressBar beneath password entry */
     GtkWidget *signupStrengthLabel; /* Pango label: Weak / Medium / Strong */
-    GtkWidget *status;
     GtkWidget *citizenName;
     GtkWidget *citizenAddress;
     GtkWidget *citizenAvailable;
@@ -126,7 +125,6 @@ gint show_dialog(GtkWindow *parent, GtkMessageType type,
                  const char *title, const char *msg);
 void show_message(UiState *state, GtkMessageType type,
                   const char *title, const char *message);
-GtkWidget *make_labeled_entry(const char *label, GtkWidget **entry);
 GtkWidget *make_stock_button(const char *label, const char *icon);
 GtkWidget *make_icon_button(const char *icon, const char *tooltip);
 GtkWidget *make_stock_tab(const char *label, const char *icon);
@@ -161,7 +159,6 @@ int confirm_destructive_action(UiState *state, const char *action,
                                const char *details);
 
 /* ---- ui.c: session shell ---- */
-void set_status(UiState *state, const char *message);
 void set_page(UiState *state, int page);
 void refresh_dashboard_identity(UiState *state);
 GtkWidget *make_dashboard_header(UiState *state, const char *role);

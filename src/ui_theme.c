@@ -20,11 +20,29 @@ void load_parky_css(void)
         "{ background-color: #C5D3E6; }\n"
         "#parky-header { background-color: #1B2A4A; }\n"
         "#parky-slate { background-color: #C5D3E6; }\n"
-        "#parky-card { background-color: #FFFFFF; }\n"
+        "#auth-card { background-color: #FFFFFF; "
+        "border-radius: 14px; border: 1px solid #CBD5E1; }\n"
+        "#parky-card { background-color: #FFFFFF; "
+        "border-radius: 10px; }\n"
+        "#parky-window .kpi-tile { border-radius: 10px; }\n"
         "#parky-window entry { background-color: #FFFFFF; "
-        "color: #1B2A4A; }\n"
+        "color: #1B2A4A; border-radius: 8px; }\n"
+        "#parky-window button { border-radius: 8px; }\n"
+        "#parky-window combobox button { border-radius: 8px; }\n"
+        "#parky-window textview { background-color: #FFFFFF; "
+        "color: #1B2A4A; border-radius: 8px; }\n"
+        "#parky-window .form-textview { border: 1px solid #CBD5E1; "
+        "border-radius: 8px; padding: 8px; }\n"
         "#parky-window treeview { background-color: #FFFFFF; "
-        "color: #1B2A4A; }\n"
+        "color: #1B2A4A; border-radius: 8px; }\n"
+        "#parky-window treeview.view row { "
+        "border-bottom: 1px solid #E2E8F0; }\n"
+        "#parky-window treeview.view:hover row, "
+        "#parky-window treeview row:hover "
+        "{ background-color: #EEF4FB; }\n"
+        "#parky-window treeview.view:selected, "
+        "#parky-window treeview row:selected "
+        "{ background-color: #DBEAFE; color: #1B2A4A; }\n"
         "#parky-window textview text { background-color: #FFFFFF; "
         "color: #1B2A4A; }\n"
         "#strength-bar trough { background-color: #E2E8F0; }\n"
@@ -109,19 +127,6 @@ void show_message(UiState *state, GtkMessageType type,
 {
     (void)state;
     show_dialog(NULL, type, title, message);
-}
-
-
-GtkWidget *make_labeled_entry(const char *label, GtkWidget **entry)
-{
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *text = gtk_entry_new();
-    gtk_widget_set_size_request(text, -1, 32);
-    gtk_box_pack_start(GTK_BOX(box), gtk_label_new(label),
-                       FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), text, TRUE, TRUE, 0);
-    *entry = text;
-    return box;
 }
 
 
@@ -276,6 +281,9 @@ GtkWidget *make_tree_view_markup(const char *frameTitle,
     *store = gtk_list_store_newv(columnCount, types);
     gtk_tree_view_set_model(GTK_TREE_VIEW(tree), GTK_TREE_MODEL(*store));
     g_object_unref(*store);
+    /* Subtle horizontal row dividers on every dashboard table. */
+    gtk_tree_view_set_grid_lines(GTK_TREE_VIEW(tree),
+                                 GTK_TREE_VIEW_GRID_LINES_HORIZONTAL);
     for (i = 0; i < columnCount; ++i) {
         GtkCellRenderer *renderer = gtk_cell_renderer_text_new();
         GtkTreeViewColumn *column = gtk_tree_view_column_new_with_attributes(
@@ -374,23 +382,6 @@ void tree_select_id(GtkWidget *treeWidget, int id)
         g_free(text);
         valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(store), &iter);
     }
-}
-
-
-void format_display_text(char *dst, size_t size, const char *src)
-{
-    size_t i = 0;
-    if (size == 0)
-        return;
-    if (src == NULL) {
-        dst[0] = '\0';
-        return;
-    }
-    while (src[i] != '\0' && i + 1 < size) {
-        dst[i] = (src[i] == '_') ? ' ' : src[i];
-        ++i;
-    }
-    dst[i] = '\0';
 }
 
 

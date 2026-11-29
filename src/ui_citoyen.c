@@ -28,9 +28,13 @@ static void refresh_citizen_review_combo(UiState *state)
         gtk_combo_box_get_model(combo)));
 
     gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), "Select a parking...");
-    for (i = 0; i < state->data->parkingCount; ++i)
+    for (i = 0; i < state->data->parkingCount; ++i) {
+        char displayName[PARKY_NAME_LENGTH];
+        format_display_text(displayName, sizeof(displayName),
+                            state->data->parkings[i].name);
         gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo),
-                                  state->data->parkings[i].name);
+                                  displayName);
+    }
 
     /* Restore previous selection */
     gtk_combo_box_set_active(combo, 0);
@@ -94,13 +98,19 @@ static void refresh_citizen_parkings(UiState *state)
     gtk_list_store_clear(store);
     for (i = 0; i < count; ++i) {
         char idBuf[32], availBuf[32];
+        char displayName[PARKY_NAME_LENGTH];
+        char displayZone[PARKY_TEXT_LENGTH];
         snprintf(idBuf,    sizeof(idBuf),    "%d", results[i].id);
         snprintf(availBuf, sizeof(availBuf), "%d", results[i].availableSpots);
+        format_display_text(displayName, sizeof(displayName),
+                            results[i].name);
+        format_display_text(displayZone, sizeof(displayZone),
+                            results[i].address);
         gtk_list_store_append(store, &iter);
         gtk_list_store_set(store, &iter,
                            0, idBuf,
-                           1, results[i].name,
-                           2, results[i].address,
+                           1, displayName,
+                           2, displayZone,
                            3, availBuf,
                            4, "2.00 TND/hr",
                            -1);
@@ -155,7 +165,7 @@ void refresh_citizen_tables(UiState *state)
         gtk_list_store_clear(store);
         for (i = 0; i < state->data->reservationCount; ++i) {
             const Reservation *res = &state->data->reservations[i];
-            const char *parkingName = "Unknown";
+            char parkingName[PARKY_NAME_LENGTH];
             const char *statusMarkup;
             char spotText[32], totalText[32], idText[32];
             int j;
@@ -164,10 +174,13 @@ void refresh_citizen_tables(UiState *state)
             if (res->citizenId != state->activeUserId)
                 continue;
 
-            /* Derive parking name */
+            /* Derive parking name (underscores rendered as spaces) */
+            snprintf(parkingName, sizeof(parkingName), "Unknown");
             for (j = 0; j < state->data->parkingCount; ++j) {
                 if (state->data->parkings[j].id == res->parkingId) {
-                    parkingName = state->data->parkings[j].name;
+                    format_display_text(parkingName,
+                                        sizeof(parkingName),
+                                        state->data->parkings[j].name);
                     break;
                 }
             }
@@ -227,12 +240,15 @@ void refresh_citizen_tables(UiState *state)
     gtk_list_store_clear(store);
     for (i = 0; i < state->data->reviewCount; ++i) {
         char ratingText[8];
+        char commentText[PARKY_TEXT_LENGTH];
         snprintf(ratingText, sizeof(ratingText), "%d★",
                  state->data->reviews[i].rating);
+        format_display_text(commentText, sizeof(commentText),
+                            state->data->reviews[i].comment);
         gtk_list_store_append(store, &iter);
         gtk_list_store_set(store, &iter,
                            0, ratingText,
-                           1, state->data->reviews[i].comment,
+                           1, commentText,
                            -1);
     }
 
@@ -1053,14 +1069,16 @@ GtkWidget *citizen_view(UiState *state)
        ================================================================ */
     gtk_container_set_border_width(GTK_CONTAINER(findTab), 8);
 
-    /* Filter bar */
+    /* Filter bar: leading icon + placeholder, consistent with the app. */
     gtk_box_pack_start(GTK_BOX(filterBar),
-                       make_labeled_entry("Parking name",
-                                          &state->citizenName),
+                       admin_panel_entry_row("system-search-symbolic",
+                                             "Search parking name...",
+                                             &state->citizenName),
                        TRUE, TRUE, 2);
     gtk_box_pack_start(GTK_BOX(filterBar),
-                       make_labeled_entry("Address",
-                                          &state->citizenAddress),
+                       admin_panel_entry_row("folder-symbolic",
+                                             "Search address or zone...",
+                                             &state->citizenAddress),
                        TRUE, TRUE, 2);
     state->citizenAvailable =
         gtk_check_button_new_with_label("Only available");
@@ -1365,10 +1383,14 @@ GtkWidget *citizen_view(UiState *state)
                               "Select a parking...");
     {
         int pi;
-        for (pi = 0; pi < state->data->parkingCount; ++pi)
+        char displayName[PARKY_NAME_LENGTH];
+        for (pi = 0; pi < state->data->parkingCount; ++pi) {
+            format_display_text(displayName, sizeof(displayName),
+                                state->data->parkings[pi].name);
             gtk_combo_box_text_append_text(
                 GTK_COMBO_BOX_TEXT(state->reviewParkingCombo),
-                state->data->parkings[pi].name);
+                displayName);
+        }
     }
     gtk_combo_box_set_active(GTK_COMBO_BOX(state->reviewParkingCombo), 0);
     gtk_widget_set_size_request(state->reviewParkingCombo, -1, 32);
@@ -1406,6 +1428,9 @@ GtkWidget *citizen_view(UiState *state)
     state->reviewComment = gtk_text_view_new();
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(state->reviewComment),
                                 GTK_WRAP_WORD);
+    gtk_style_context_add_class(
+        gtk_widget_get_style_context(state->reviewComment),
+        "form-textview");
     scroller = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroller),
                                    GTK_POLICY_AUTOMATIC,
@@ -1458,6 +1483,9 @@ GtkWidget *citizen_view(UiState *state)
     state->complaintText = gtk_text_view_new();
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(state->complaintText),
                                 GTK_WRAP_WORD);
+    gtk_style_context_add_class(
+        gtk_widget_get_style_context(state->complaintText),
+        "form-textview");
     {
         GtkWidget *cmpScroller = gtk_scrolled_window_new(NULL, NULL);
         gtk_scrolled_window_set_policy(
