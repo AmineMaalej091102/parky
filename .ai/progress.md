@@ -1,4 +1,4 @@
-- **Active Release:** v3.0.0 — Lot V3.7 complete (Centered admin action buttons, slim 240px agent sidebar, guaranteed zebra table rows).
+- **Active Release:** v3.0.0 — Complete. README.md updated with v3.0.0 badges, 3-version evolution matrix, visual preview gallery, and Ubuntu 22.04 + Docker Quick-Start.
 - **ui_theme.c:** TreeView factory adds hidden cell-background column; CSS uses flat rows (`border-radius: 0px`), hover (`#E2E8F0`), selection (`#DBEAFE`/`#0F172A`); nth-child CSS removed (GTK3 limitation).
 - **ui_admin.c:** All action buttons (Add/Edit/Delete/Assign/Resolve) in centered horizontal GtkBox (spacing=10, 48x36px) under inputs; every list store now sets cell-background column to `#FFFFFF` (even) / `#EEF3F9` (odd).
 - **ui_agent.c:** Reservation Actions & Service Details sidebars constrained to 240px (`hexpand=FALSE`); helper label wraps with `max-width-chars=28`; both tables get cell-background zebra striping.
