@@ -1,31 +1,29 @@
 #include "storage.h"
 #include "storage.hpp"
 #include "models.h"
+#include "storage_global.hpp"
 #include <cstdlib>
 #include <new>
-#include <unordered_map>
-#include <mutex>
 
 using parky::StorageRepository;
 
-static std::unordered_map<ParkyData*, StorageRepository*> g_repos;
-static std::mutex g_repos_mutex;
+parky::StorageRepository* parky::g_repo = nullptr;
+
+// Mirror of the most recent ParkyData handed to the C API. The service layer
+// mutates the repository, so the C struct is re-synchronised after every save
+// and cleared on cleanup to keep legacy callers reading live data.
 static ParkyData* g_last_data = nullptr;
 
 static StorageRepository* get_repo(ParkyData* data) {
-    if (!data) return nullptr;
-    std::lock_guard<std::mutex> lock(g_repos_mutex);
-    auto it = g_repos.find(data);
-    if (it == g_repos.end()) {
+    (void)data;
+    if (!parky::g_repo) {
         try {
-            StorageRepository* repo = new StorageRepository();
-            g_repos[data] = repo;
-            return repo;
+            parky::g_repo = new StorageRepository();
         } catch (...) {
             return nullptr;
         }
     }
-    return it->second;
+    return parky::g_repo;
 }
 
 static void sync_to_c_arrays(ParkyData* data, StorageRepository* repo) {
@@ -78,6 +76,7 @@ static void clear_c_arrays(ParkyData* data) {
 }
 
 int storage_init(ParkyData* data) {
+    if (!data) return -1;
     g_last_data = data;
     StorageRepository* repo = get_repo(data);
     if (!repo) return -1;
@@ -89,6 +88,7 @@ int storage_init(ParkyData* data) {
 }
 
 int storage_load(ParkyData* data) {
+    if (!data) return 0;
     g_last_data = data;
     StorageRepository* repo = get_repo(data);
     if (!repo) return 0;
@@ -105,10 +105,14 @@ int storage_load(ParkyData* data) {
 
 int storage_save(const ParkyData* data) {
     g_last_data = const_cast<ParkyData*>(data);
-    StorageRepository* repo = get_repo(const_cast<ParkyData*>(data));
+    StorageRepository* repo = get_repo(g_last_data);
     if (!repo) return 0;
     try {
-        return repo->save();
+        bool ok = repo->save();
+        if (ok && g_last_data) {
+            sync_to_c_arrays(g_last_data, repo);
+        }
+        return ok ? 1 : 0;
     } catch (...) {
         return 0;
     }
@@ -117,10 +121,28 @@ int storage_save(const ParkyData* data) {
 void storage_cleanup(void) {
     if (g_last_data) {
         clear_c_arrays(g_last_data);
+        g_last_data = nullptr;
+    }
+    if (parky::g_repo) {
+        parky::g_repo->getUsersPOD().clear();
+        parky::g_repo->getUsersPOD().shrink_to_fit();
+        parky::g_repo->getParkingsPOD().clear();
+        parky::g_repo->getParkingsPOD().shrink_to_fit();
+        parky::g_repo->getReservationsPOD().clear();
+        parky::g_repo->getReservationsPOD().shrink_to_fit();
+        parky::g_repo->getServicesPOD().clear();
+        parky::g_repo->getServicesPOD().shrink_to_fit();
+        parky::g_repo->getReviewsPOD().clear();
+        parky::g_repo->getReviewsPOD().shrink_to_fit();
+        parky::g_repo->getComplaintsPOD().clear();
+        parky::g_repo->getComplaintsPOD().shrink_to_fit();
+        delete parky::g_repo;
+        parky::g_repo = nullptr;
     }
 }
 
 void storage_seed(ParkyData* data) {
+    if (!data) return;
     g_last_data = data;
     StorageRepository* repo = get_repo(data);
     if (!repo) return;
@@ -132,6 +154,7 @@ void storage_seed(ParkyData* data) {
 }
 
 int generate_demo_data(ParkyData* data) {
+    if (!data) return 0;
     g_last_data = data;
     StorageRepository* repo = get_repo(data);
     if (!repo) return 0;

@@ -88,9 +88,6 @@ typedef struct {
     Complaint *complaints;
     int complaintCount;
     int complaintCapacity;
-#ifdef __cplusplus
-    void* cpp_repo;
-#endif
 } ParkyData;
 
 #endif
