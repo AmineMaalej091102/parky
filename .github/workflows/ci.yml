@@ -27,7 +27,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ make pkg-config libgtk-3-dev cppcheck
+          sudo apt-get install -y g++ make pkg-config libgtk-3-dev cppcheck gcovr
 
       - name: Build with strict warnings
         run: |
@@ -44,6 +44,12 @@ jobs:
         run: |
           make test
           make bench
+
+      - name: Run unit test coverage
+        run: |
+          # Compiles with gcov instrumentation, runs the suite, and generates
+          # the SonarQube Generic Coverage XML report (coverage.xml).
+          make coverage
 
       - name: Run cppcheck static analysis
         run: |
@@ -108,6 +114,13 @@ jobs:
           path: sonar-cppcheck.json
           if-no-files-found: error
 
+      - name: Upload Sonar coverage report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sonar-coverage
+          path: coverage.xml
+          if-no-files-found: error
+
   # ---------------------------------------------------------------------------
   # Job 2: verify the container image builds reproducibly.
   # ---------------------------------------------------------------------------
@@ -136,6 +149,11 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: sonar-cppcheck
+
+      - name: Download coverage report
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sonar-coverage
 
       - name: SonarCloud scan
         uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4
