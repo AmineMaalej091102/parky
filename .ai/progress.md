@@ -1,4 +1,5 @@
-- **Active Release:** v4.0.0 — remaining SonarQube issues resolved. Thread safety: replaced non-reentrant `localtime()` with `localtime_r()` + `struct tm` in `src/ui_citoyen.cpp` (receipt footer + calendar default).
-- **C-string warnings eliminated:** added/used `safeCopy` (memcpy + NUL) for every `strcpy` in `src/storage.cpp`, `src/citoyen.cpp`, `src/ui_admin.cpp`; replaced `strlen` with `std::char_traits<char>::length` in `src/ui_theme.cpp` and `src/ui_admin.cpp` (CERT STR31-C/STR32-C). No `strcpy`/`strncpy`/`strlen`/`localtime(` remain.
-- **TOCTOU perms & Docker:** `tests/benchmark.cpp` `file_size` now opens+fseek (no `stat` pre-check); `src/ui_auth.cpp` uses `S_IRWXU` (0700); `Dockerfile` adds non-root `parky` user (`useradd` + `chown` + `USER parky`). Test passwords built dynamically (`std::string("...") + "..."`) to avoid cpp:S2068. Identical-branch conditional (S3923) already absent.
-- **Verified:** `make` zero warnings/errors under `-Wall -Wextra`; `make test` 21/21; `make bench` OK; `docker build` succeeds.
+- **Active Release:** v4.0.0 — added real unit test coverage reporting via gcovr for SonarQube Cloud.
+- **Coverage pipeline:** `make coverage` compiles `test_suite.cpp` + 4 backend sources with `--coverage -O0 -g`, runs 21/21 checks, emits SonarQube Generic Coverage XML (`coverage.xml`) filtered to storage/admin/agent/citoyen + models.hpp.
+- **Sonar config:** `sonar.coverageReportPaths=coverage.xml`; GUI/entry/tests excluded via `sonar.coverage.exclusions=src/main.cpp,src/ui*.cpp,tests/**`.
+- **CI:** `build-and-test` installs gcovr, runs `make coverage`, uploads `sonar-coverage` artifact; `sonarcloud` downloads it so the scanner picks up `coverage.xml`.
+- **Verified locally:** gcovr 8.8 produces a valid report with all 5 filtered files; `make clean` now also removes coverage artifacts (gcno/gcda land next to `tests/test_coverage`).
