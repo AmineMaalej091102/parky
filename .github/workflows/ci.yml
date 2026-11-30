@@ -1,0 +1,146 @@
+name: CI
+
+# Continuous integration for Parky: build with strict warnings, run the
+# headless C++17 test suite and I/O benchmark, run cppcheck, verify the Docker
+# image, and publish cppcheck findings to SonarCloud.
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1: compile, test, benchmark, and static analysis.
+  # ---------------------------------------------------------------------------
+  build-and-test:
+    name: Build, Test & Static Analysis
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make pkg-config libgtk-3-dev cppcheck
+
+      - name: Build with strict warnings
+        run: |
+          set -euo pipefail
+          make clean
+          make 2>&1 | tee build.log
+          # Fail the build if the compiler emitted any warning.
+          if grep -qi 'warning:' build.log; then
+            echo "::error::Compiler warnings detected under -Wall -Wextra"
+            exit 1
+          fi
+
+      - name: Run unit tests and benchmark
+        run: |
+          make test
+          make bench
+
+      - name: Run cppcheck static analysis
+        run: |
+          # cppcheck writes its report to stderr; never fail the job on findings.
+          cppcheck --enable=warning,style,performance,portability --std=c++17 \
+            --xml --xml-version=2 -I include src/ tests/ 2> cppcheck.xml || true
+
+      - name: Convert cppcheck report to Sonar Generic Issue format
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import xml.etree.ElementTree as ET
+
+          severity_map = {
+              "error": "CRITICAL",
+              "warning": "MAJOR",
+              "style": "MINOR",
+              "performance": "MINOR",
+              "portability": "INFO",
+              "information": "INFO",
+          }
+          issues = []
+          root = ET.parse("cppcheck.xml").getroot()
+          for error in root.findall("./errors/error"):
+              locations = error.findall("./location")
+              if not locations:
+                  continue
+              location = locations[0]
+              filename = location.get("file")
+              if not filename:
+                  continue
+              file_path = os.path.relpath(os.path.abspath(filename), os.getcwd())
+              if file_path == ".." or file_path.startswith("../"):
+                  continue
+              try:
+                  line = int(location.get("line", "1"))
+              except ValueError:
+                  line = 1
+              severity = error.get("severity", "warning").lower()
+              message = error.get("verbose") or error.get("msg") or error.get("id", "cppcheck issue")
+              issues.append({
+                  "engineId": "cppcheck",
+                  "ruleId": error.get("id", "unknown"),
+                  "type": "BUG" if severity in ("error", "warning") else "CODE_SMELL",
+                  "severity": severity_map.get(severity, "INFO"),
+                  "primaryLocation": {
+                      "message": message,
+                      "filePath": file_path,
+                      "textRange": {"startLine": max(line, 1)},
+                  },
+              })
+
+          with open("sonar-cppcheck.json", "w", encoding="utf-8") as report:
+              json.dump({"issues": issues}, report, indent=2)
+          PY
+
+      - name: Upload Sonar issue report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-cppcheck
+          path: sonar-cppcheck.json
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Job 2: verify the container image builds reproducibly.
+  # ---------------------------------------------------------------------------
+  docker-verify:
+    name: Docker Build Verification
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t parky:ci .
+
+  # ---------------------------------------------------------------------------
+  # Job 3: publish the cppcheck report to SonarCloud.
+  # ---------------------------------------------------------------------------
+  sonarcloud:
+    name: SonarCloud Analysis
+    runs-on: ubuntu-22.04
+    needs: build-and-test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download cppcheck report
+        uses: actions/download-artifact@v4
+        with:
+          name: sonar-cppcheck
+
+      - name: SonarCloud scan
+        uses: SonarSource/sonarqube-scan-action@v4
+        # Block the workflow on scan failure only when a token is configured.
+        continue-on-error: ${{ secrets.SONAR_TOKEN == '' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io

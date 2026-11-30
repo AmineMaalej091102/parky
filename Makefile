@@ -1,35 +1,47 @@
-CC := gcc
-CFLAGS := -std=c99 -Wall -Wextra
+CXX := g++
+CXXFLAGS := -std=c++17 -Wall -Wextra -Iinclude
 TARGET := parky
-SOURCES := $(wildcard src/*.c)
-GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
-GTK_LIBS = $(shell pkg-config --libs gtk+-3.0)
+
+SOURCES := $(wildcard src/*.cpp)
+OBJECTS := $(SOURCES:.cpp=.o)
+
+GTK_CFLAGS := $(shell pkg-config --cflags gtk+-3.0)
+GTK_LIBS := $(shell pkg-config --libs gtk+-3.0)
+
+# Backend objects the tests and benchmark link against (no GTK dependency).
+LIB_SOURCES := src/storage.cpp src/admin.cpp src/agent.cpp src/citoyen.cpp
+LIB_OBJECTS := $(LIB_SOURCES:.cpp=.o)
+
 TEST_TARGET := tests/test_suite
-TEST_SOURCES := tests/test_suite.c src/storage.c src/admin.c src/agent.c src/citoyen.c
+TEST_OBJECTS := tests/test_suite.o
+
 BENCH_TARGET := tests/benchmark
-BENCH_SOURCES := tests/benchmark.c src/storage.c
+BENCH_OBJECTS := tests/benchmark.o
 
 .PHONY: all run test bench clean
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCES)
-	$(CC) $(CFLAGS) -Iinclude $(GTK_CFLAGS) $(SOURCES) $(GTK_LIBS) -o $(TARGET)
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) $(GTK_CFLAGS) -c $< -o $@
+
+$(TARGET): $(OBJECTS)
+	$(CXX) $(OBJECTS) $(GTK_LIBS) -o $(TARGET)
 
 run: $(TARGET)
 	./$(TARGET)
 
-$(TEST_TARGET): $(TEST_SOURCES)
-	$(CC) $(CFLAGS) -Iinclude $(TEST_SOURCES) -o $(TEST_TARGET)
+$(TEST_TARGET): $(TEST_OBJECTS) $(LIB_OBJECTS)
+	$(CXX) $(TEST_OBJECTS) $(LIB_OBJECTS) -o $(TEST_TARGET)
 
 test: $(TEST_TARGET)
 	./$(TEST_TARGET)
 
-$(BENCH_TARGET): $(BENCH_SOURCES)
-	$(CC) $(CFLAGS) -Iinclude $(BENCH_SOURCES) -o $(BENCH_TARGET)
+$(BENCH_TARGET): $(BENCH_OBJECTS) $(LIB_OBJECTS)
+	$(CXX) $(BENCH_OBJECTS) $(LIB_OBJECTS) -o $(BENCH_TARGET)
 
 bench: $(BENCH_TARGET)
 	./$(BENCH_TARGET)
 
 clean:
-	rm -f $(TARGET) $(TARGET).o src/*.o $(TEST_TARGET) $(BENCH_TARGET)
+	rm -f $(TARGET) $(OBJECTS) $(TEST_TARGET) $(TEST_OBJECTS) $(BENCH_TARGET) $(BENCH_OBJECTS)

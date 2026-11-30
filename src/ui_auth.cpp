@@ -1,6 +1,6 @@
 /* ui_auth.c - PARKY sign-in and sign-up views with the live password
  * strength meter. */
-#include "ui_internal.h"
+#include "ui_internal.hpp"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -141,7 +141,7 @@ static GtkWidget *make_auth_hero(void)
 }
 
 
-static void load_profile_image(UiState *state)
+static void load_profile_image(AppContext *state)
 {
     int i;
     const char *path = NULL;
@@ -149,9 +149,10 @@ static void load_profile_image(UiState *state)
 
     if (state->profileImage == NULL)
         return;
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            path = state->data->users[i].avatarPath;
+    const auto &users = state->repo.getUsersPOD();
+    for (i = 0; i < static_cast<int>(users.size()); ++i) {
+        if (users[i].id == state->activeUserId) {
+            path = users[i].avatarPath;
             break;
         }
     }
@@ -181,7 +182,7 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
 static void choose_profile_photo_clicked(GtkWidget *widget,
                                          gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkWidget *dialog;
     GtkFileFilter *filter;
     gchar *selected;
@@ -225,15 +226,16 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
                 fwrite(buffer, 1, count, destination);
             fclose(source);
             fclose(destination);
-            for (i = 0; i < state->data->userCount; ++i) {
-                if (state->data->users[i].id == state->activeUserId) {
-                    snprintf(state->data->users[i].avatarPath,
-                             sizeof(state->data->users[i].avatarPath),
+            auto &users = state->repo.getUsersPOD();
+            for (i = 0; i < static_cast<int>(users.size()); ++i) {
+                if (users[i].id == state->activeUserId) {
+                    snprintf(users[i].avatarPath,
+                             sizeof(users[i].avatarPath),
                              "%s", target);
                     break;
                 }
             }
-            if (storage_save(state->data))
+            if (state->repo.save())
                 show_message(state, GTK_MESSAGE_INFO,
                              "Profile photo saved",
                              "The profile photo is saved and will remain across sessions.");
@@ -253,20 +255,20 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
 static void open_signup_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    set_page((UiState *)user_data, 4);
+    set_page((AppContext *)user_data, 4);
 }
 
 
 static void back_to_login_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    set_page((UiState *)user_data, 0);
+    set_page((AppContext *)user_data, 0);
 }
 
 
 static void create_account_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     const char *username =
         gtk_entry_get_text(GTK_ENTRY(state->signupUsername));
     const char *email =
@@ -298,21 +300,22 @@ static void create_account_clicked(GtkWidget *widget, gpointer user_data)
                     "  \342\200\242 At least one digit (0-9)");
         return;
     }
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (strcmp(state->data->users[i].name, username) == 0 ||
-            strcmp(state->data->users[i].email, email) == 0) {
+    const auto &users = state->repo.getUsersPOD();
+    for (i = 0; i < static_cast<int>(users.size()); ++i) {
+        if (strcmp(users[i].name, username) == 0 ||
+            strcmp(users[i].email, email) == 0) {
             show_message(state, GTK_MESSAGE_ERROR, "Duplicate account",
                          "This username or email is already registered.");
             return;
         }
     }
-    memset(&user, 0, sizeof(user));
-    user.id = state->data->userCount + 1;
+    user = User{};
+    user.id = static_cast<int>(state->repo.getUsersPOD().size()) + 1;
     snprintf(user.name, sizeof(user.name), "%s", username);
     snprintf(user.email, sizeof(user.email), "%s", email);
     snprintf(user.password, sizeof(user.password), "%s", password);
     user.role = USER_CITIZEN;
-    if (citoyen_register(state->data, &user)) {
+    if (state->citizen.registerUser(parky::User::fromPOD(user))) {
         show_message(state, GTK_MESSAGE_INFO, "Account created",
                      "Your PARKY citizen account was created. You can sign in now.");
         set_page(state, 0);
@@ -325,7 +328,7 @@ static void create_account_clicked(GtkWidget *widget, gpointer user_data)
 
 static void login_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     const char *email = gtk_entry_get_text(GTK_ENTRY(state->loginEmail));
     const char *password = gtk_entry_get_text(GTK_ENTRY(state->loginPassword));
     int i;
@@ -340,8 +343,9 @@ static void login_clicked(GtkWidget *widget, gpointer user_data)
         return;
     }
 
-    for (i = 0; i < state->data->userCount; ++i) {
-        User *user = &state->data->users[i];
+    const auto &users = state->repo.getUsersPOD();
+    for (i = 0; i < static_cast<int>(users.size()); ++i) {
+        const User *user = &users[i];
         if (strcmp(user->email, email) == 0) {
             emailFound = 1;
             if (strcmp(user->password, password) != 0)
@@ -404,7 +408,7 @@ static int password_strength(const char *pw)
 
 static void signup_password_changed(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     const char *pw  = gtk_entry_get_text(GTK_ENTRY(widget));
     int strength    = password_strength(pw);
     GtkStyleContext *barContext;
@@ -450,7 +454,7 @@ static void signup_password_changed(GtkWidget *widget, gpointer user_data)
 }
 
 
-GtkWidget *signup_view(UiState *state)
+GtkWidget *signup_view(AppContext *state)
 {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *card = rounded_card(520);
@@ -548,7 +552,7 @@ GtkWidget *signup_view(UiState *state)
 }
 
 
-GtkWidget *login_view(UiState *state)
+GtkWidget *login_view(AppContext *state)
 {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *card = rounded_card(520);

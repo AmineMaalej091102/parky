@@ -1,14 +1,14 @@
 /* ui_citoyen.c - PARKY citizen dashboard: find & book with calendar/clock
  * picker, my reservations with HTML receipt export, reviews and complaints,
  * and 2s live polling. */
-#include "ui_internal.h"
+#include "ui_internal.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-static void refresh_citizen_review_combo(UiState *state)
+static void refresh_citizen_review_combo(AppContext *state)
 {
     int i;
     int active;
@@ -21,17 +21,17 @@ static void refresh_citizen_review_combo(UiState *state)
 
     /* Remember which parking was selected so we can restore it */
     active = gtk_combo_box_get_active(combo);
-    if (active > 0 && active - 1 < state->data->parkingCount)
-        activeParkingId = state->data->parkings[active - 1].id;
+    if (active > 0 && active - 1 < static_cast<int>(state->repo.getParkingsPOD().size()))
+        activeParkingId = state->repo.getParkingsPOD()[active - 1].id;
 
     gtk_list_store_clear(GTK_LIST_STORE(
         gtk_combo_box_get_model(combo)));
 
     gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), "Select a parking...");
-    for (i = 0; i < state->data->parkingCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
         char displayName[PARKY_NAME_LENGTH];
         format_display_text(displayName, sizeof(displayName),
-                            state->data->parkings[i].name);
+                            state->repo.getParkingsPOD()[i].name);
         gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo),
                                   displayName);
     }
@@ -39,8 +39,8 @@ static void refresh_citizen_review_combo(UiState *state)
     /* Restore previous selection */
     gtk_combo_box_set_active(combo, 0);
     if (activeParkingId > 0) {
-        for (i = 0; i < state->data->parkingCount; ++i) {
-            if (state->data->parkings[i].id == activeParkingId) {
+        for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+            if (state->repo.getParkingsPOD()[i].id == activeParkingId) {
                 gtk_combo_box_set_active(combo, i + 1);
                 break;
             }
@@ -53,7 +53,7 @@ static void refresh_citizen_review_combo(UiState *state)
    and from search_clicked so both paths always honour the active filter.
    The previously selected parking row is reselected if it still matches. */
 
-static void refresh_citizen_parkings(UiState *state)
+static void refresh_citizen_parkings(AppContext *state)
 {
     GtkListStore *store;
     GtkTreeIter iter;
@@ -89,10 +89,15 @@ static void refresh_citizen_parkings(UiState *state)
         }
     }
 
-    count = citoyen_filter_parkings(state->data,
-                                    nameFilter, addrFilter,
-                                    onlyAvail,
-                                    results, PARKY_MAX_PARKINGS);
+    {
+        auto matches = state->citizen.searchParkings(nameFilter, addrFilter,
+                                                     onlyAvail != 0);
+        count = static_cast<int>(matches.size());
+        if (count > PARKY_MAX_PARKINGS)
+            count = PARKY_MAX_PARKINGS;
+        for (i = 0; i < count; ++i)
+            results[i] = matches[i].toPOD();
+    }
 
     store = tree_store(state, state->citizenParkings);
     gtk_list_store_clear(store);
@@ -133,7 +138,7 @@ static void refresh_citizen_parkings(UiState *state)
 }
 
 
-void refresh_citizen_tables(UiState *state)
+void refresh_citizen_tables(AppContext *state)
 {
     GtkListStore *store;
     GtkTreeIter iter;
@@ -164,8 +169,8 @@ void refresh_citizen_tables(UiState *state)
 
         store = tree_store(state, state->citizenReservations);
         gtk_list_store_clear(store);
-        for (i = 0; i < state->data->reservationCount; ++i) {
-            const Reservation *res = &state->data->reservations[i];
+        for (i = 0; i < static_cast<int>(state->repo.getReservationsPOD().size()); ++i) {
+            const Reservation *res = &state->repo.getReservationsPOD()[i];
             char parkingName[PARKY_NAME_LENGTH];
             const char *statusMarkup;
             char spotText[32], totalText[32], idText[32];
@@ -177,11 +182,11 @@ void refresh_citizen_tables(UiState *state)
 
             /* Derive parking name (underscores rendered as spaces) */
             snprintf(parkingName, sizeof(parkingName), "Unknown");
-            for (j = 0; j < state->data->parkingCount; ++j) {
-                if (state->data->parkings[j].id == res->parkingId) {
+            for (j = 0; j < static_cast<int>(state->repo.getParkingsPOD().size()); ++j) {
+                if (state->repo.getParkingsPOD()[j].id == res->parkingId) {
                     format_display_text(parkingName,
                                         sizeof(parkingName),
-                                        state->data->parkings[j].name);
+                                        state->repo.getParkingsPOD()[j].name);
                     break;
                 }
             }
@@ -195,15 +200,14 @@ void refresh_citizen_tables(UiState *state)
             if (strncmp(res->time, "service-", 8) == 0) {
                 int svcId = atoi(res->time + 8);
                 total = 0.0;
-                for (j = 0; j < state->data->serviceCount; ++j) {
-                    if (state->data->services[j].id == svcId) {
-                        total = (double)state->data->services[j].price;
+                for (j = 0; j < static_cast<int>(state->repo.getServicesPOD().size()); ++j) {
+                    if (state->repo.getServicesPOD()[j].id == svcId) {
+                        total = (double)state->repo.getServicesPOD()[j].price;
                         break;
                     }
                 }
             } else {
-                total = citoyen_compute_billing(state->data,
-                                               res->parkingId, 0, 1);
+                total = state->citizen.computeBilling(res->parkingId, 0, 1);
             }
             snprintf(totalText, sizeof(totalText), "%.2f TND", total);
 
@@ -240,13 +244,13 @@ void refresh_citizen_tables(UiState *state)
     /* ---- Tab 3: Community Reviews (Rating, Comment) ---- */
     store = tree_store(state, state->citizenReviews);
     gtk_list_store_clear(store);
-    for (i = 0; i < state->data->reviewCount; ++i) {
+    for (i = 0; i < static_cast<int>(state->repo.getReviewsPOD().size()); ++i) {
         char ratingText[8];
         char commentText[PARKY_TEXT_LENGTH];
         snprintf(ratingText, sizeof(ratingText), "%d★",
-                 state->data->reviews[i].rating);
+                 state->repo.getReviewsPOD()[i].rating);
         format_display_text(commentText, sizeof(commentText),
-                            state->data->reviews[i].comment);
+                            state->repo.getReviewsPOD()[i].comment);
         gtk_list_store_append(store, &iter);
         gtk_list_store_set(store, &iter,
                            0, ratingText,
@@ -259,7 +263,7 @@ void refresh_citizen_tables(UiState *state)
 }
 
 
-static void update_tariff(UiState *state)
+static void update_tariff(AppContext *state)
 {
     int hours = atoi(gtk_entry_get_text(GTK_ENTRY(state->citizenHours)));
     int comboIdx = gtk_combo_box_get_active(
@@ -273,11 +277,11 @@ static void update_tariff(UiState *state)
        to the actual service ID in the active services list. */
     if (comboIdx > 0) {
         activePos = 0;
-        for (i = 0; i < state->data->serviceCount; ++i) {
-            if (state->data->services[i].status == 1) {
+        for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+            if (state->repo.getServicesPOD()[i].status == 1) {
                 ++activePos;
                 if (activePos == comboIdx) {
-                    serviceId = state->data->services[i].id;
+                    serviceId = state->repo.getServicesPOD()[i].id;
                     break;
                 }
             }
@@ -285,7 +289,7 @@ static void update_tariff(UiState *state)
     }
 
     if (hours <= 0) hours = 1;
-    total = citoyen_compute_billing(state->data, 1, serviceId, hours);
+    total = state->citizen.computeBilling(1, serviceId, hours);
     snprintf(message, sizeof(message),
              "Estimated Tariff: %.2f TND", total);
     if (state->tariff != NULL) {
@@ -303,13 +307,13 @@ static void update_tariff(UiState *state)
 static void tariff_changed(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    update_tariff((UiState *)user_data);
+    update_tariff((AppContext *)user_data);
 }
 
 
 static void clear_filters_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     (void)widget;
     clear_entry_to_placeholder(state->citizenName);
     clear_entry_to_placeholder(state->citizenAddress);
@@ -325,13 +329,13 @@ static void clear_filters_clicked(GtkWidget *widget, gpointer user_data)
 static void search_clicked(GtkWidget *widget, gpointer user_data)
 {
     (void)widget;
-    refresh_citizen_parkings((UiState *)user_data);
+    refresh_citizen_parkings((AppContext *)user_data);
 }
 
 
 static void reserve_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int parkingId = atoi(gtk_entry_get_text(GTK_ENTRY(state->citizenParking)));
     int spot = atoi(gtk_entry_get_text(GTK_ENTRY(state->citizenSpot)));
     int serviceIdx;
@@ -349,10 +353,10 @@ static void reserve_clicked(GtkWidget *widget, gpointer user_data)
                      "Select a parking from the table first.");
         return;
     }
-    for (i = 0; i < state->data->parkingCount; ++i) {
-        if (state->data->parkings[i].id == parkingId) {
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+        if (state->repo.getParkingsPOD()[i].id == parkingId) {
             found = 1;
-            full = state->data->parkings[i].availableSpots <= 0;
+            full = state->repo.getParkingsPOD()[i].availableSpots <= 0;
             break;
         }
     }
@@ -388,22 +392,22 @@ static void reserve_clicked(GtkWidget *widget, gpointer user_data)
         GTK_COMBO_BOX(state->citizenService));
     if (serviceIdx > 0) {
         int activePos = 0;
-        for (i = 0; i < state->data->serviceCount; ++i) {
-            if (state->data->services[i].status == 1) {
+        for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+            if (state->repo.getServicesPOD()[i].status == 1) {
                 ++activePos;
                 if (activePos == serviceIdx) {
-                    serviceId = state->data->services[i].id;
+                    serviceId = state->repo.getServicesPOD()[i].id;
                     break;
                 }
             }
         }
     }
 
-    if (citoyen_reserve_spot(state->data, state->activeUserId, parkingId,
+    if (state->citizen.reserveSpot(state->activeUserId, parkingId,
                              date, timeBuf, spot)) {
         /* Attach a service booking on top if one was selected */
         if (serviceId > 0)
-            citoyen_book_service(state->data, state->activeUserId,
+            state->citizen.bookService(state->activeUserId,
                                  parkingId, serviceId);
         show_message(state, GTK_MESSAGE_INFO, "Booking confirmed",
                      "Your parking reservation was submitted.");
@@ -434,7 +438,7 @@ static void book_service_clicked(GtkWidget *widget, gpointer user_data)
 
 static void review_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int parkingId = 0;
     int active;
     int rating = gtk_spin_button_get_value_as_int(
@@ -449,8 +453,8 @@ static void review_clicked(GtkWidget *widget, gpointer user_data)
     if (state->reviewParkingCombo != NULL) {
         active = gtk_combo_box_get_active(
             GTK_COMBO_BOX(state->reviewParkingCombo));
-        if (active > 0 && active - 1 < state->data->parkingCount)
-            parkingId = state->data->parkings[active - 1].id;
+        if (active > 0 && active - 1 < static_cast<int>(state->repo.getParkingsPOD().size()))
+            parkingId = state->repo.getParkingsPOD()[active - 1].id;
     }
 
     gtk_text_buffer_get_bounds(buffer, &start, &end);
@@ -467,7 +471,7 @@ static void review_clicked(GtkWidget *widget, gpointer user_data)
         g_free(comment);
         return;
     }
-    if (citoyen_submit_review(state->data, state->activeUserId,
+    if (state->citizen.submitReview(state->activeUserId,
                               parkingId, rating, comment)) {
         gtk_text_buffer_set_text(buffer, "", 0);
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(state->reviewRating), 5);
@@ -484,7 +488,7 @@ static void review_clicked(GtkWidget *widget, gpointer user_data)
 
 static void complaint_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     const char *subject =
         gtk_entry_get_text(GTK_ENTRY(state->complaintSubject));
     GtkTextBuffer *buffer = gtk_text_view_get_buffer(
@@ -506,7 +510,7 @@ static void complaint_clicked(GtkWidget *widget, gpointer user_data)
         g_free(text);
         return;
     }
-    if (citoyen_submit_complaint(state->data, state->activeUserId,
+    if (state->citizen.submitComplaint(state->activeUserId,
                                  subject, text)) {
         clear_entry_to_placeholder(state->complaintSubject);
         gtk_text_buffer_set_text(buffer, "", 0);
@@ -539,7 +543,7 @@ static void write_html_escaped(FILE *fp, const char *text)
 
 static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int reservationId = tree_selected_first_id(state,
                                                state->citizenReservations);
     const Reservation *reservation = NULL;
@@ -564,10 +568,10 @@ static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
                      "Select a reservation from the list first.");
         return;
     }
-    for (i = 0; i < state->data->reservationCount; ++i) {
-        if (state->data->reservations[i].id == reservationId &&
-            state->data->reservations[i].citizenId == state->activeUserId) {
-            reservation = &state->data->reservations[i];
+    for (i = 0; i < static_cast<int>(state->repo.getReservationsPOD().size()); ++i) {
+        if (state->repo.getReservationsPOD()[i].id == reservationId &&
+            state->repo.getReservationsPOD()[i].citizenId == state->activeUserId) {
+            reservation = &state->repo.getReservationsPOD()[i];
             break;
         }
     }
@@ -576,15 +580,15 @@ static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
                      "The selected reservation is no longer available.");
         return;
     }
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == reservation->citizenId) {
-            citizenName = state->data->users[i].name;
+    for (i = 0; i < static_cast<int>(state->repo.getUsersPOD().size()); ++i) {
+        if (state->repo.getUsersPOD()[i].id == reservation->citizenId) {
+            citizenName = state->repo.getUsersPOD()[i].name;
             break;
         }
     }
-    for (i = 0; i < state->data->parkingCount; ++i) {
-        if (state->data->parkings[i].id == reservation->parkingId) {
-            parkingName = state->data->parkings[i].name;
+    for (i = 0; i < static_cast<int>(state->repo.getParkingsPOD().size()); ++i) {
+        if (state->repo.getParkingsPOD()[i].id == reservation->parkingId) {
+            parkingName = state->repo.getParkingsPOD()[i].name;
             break;
         }
     }
@@ -603,12 +607,12 @@ static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
         snprintf(timeText, sizeof(timeText), "-");
         snprintf(extraServiceText, sizeof(extraServiceText),
                  "Service #%d", serviceId);
-        for (i = 0; i < state->data->serviceCount; ++i) {
-            if (state->data->services[i].id == serviceId) {
+        for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+            if (state->repo.getServicesPOD()[i].id == serviceId) {
                 format_display_text(extraServiceText,
                                     sizeof(extraServiceText),
-                                    state->data->services[i].name);
-                total = (double)state->data->services[i].price;
+                                    state->repo.getServicesPOD()[i].name);
+                total = (double)state->repo.getServicesPOD()[i].price;
                 break;
             }
         }
@@ -616,8 +620,7 @@ static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
         snprintf(dateText, sizeof(dateText), "%s", reservation->date);
         snprintf(timeText, sizeof(timeText), "%s", reservation->time);
         snprintf(extraServiceText, sizeof(extraServiceText), "None");
-        total = citoyen_compute_billing(state->data,
-                                        reservation->parkingId, 0, 1);
+        total = state->citizen.computeBilling(reservation->parkingId, 0, 1);
     }
     snprintf(totalText, sizeof(totalText), "%.2f TND", total);
     if (reservation->status == RESERVATION_APPROVED) {
@@ -754,7 +757,7 @@ static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
 
 static gboolean on_citizen_realtime_tick(gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     int i;
     int isCitizen = 0;
 
@@ -764,9 +767,9 @@ static gboolean on_citizen_realtime_tick(gpointer user_data)
             state->citizenRefreshTimerId = 0;
         return FALSE;
     }
-    for (i = 0; i < state->data->userCount; ++i) {
-        if (state->data->users[i].id == state->activeUserId) {
-            isCitizen = (state->data->users[i].role == USER_CITIZEN);
+    for (i = 0; i < static_cast<int>(state->repo.getUsersPOD().size()); ++i) {
+        if (state->repo.getUsersPOD()[i].id == state->activeUserId) {
+            isCitizen = (state->repo.getUsersPOD()[i].role == USER_CITIZEN);
             break;
         }
     }
@@ -777,13 +780,13 @@ static gboolean on_citizen_realtime_tick(gpointer user_data)
     /* Only reload while the Citizen dashboard is active */
     if (gtk_notebook_get_current_page(
             GTK_NOTEBOOK(state->notebook)) == 3 &&
-        storage_load(state->data))
+        state->repo.load())
         refresh_citizen_tables(state);
     return TRUE;
 }
 
 
-void start_citizen_realtime_timer(UiState *state)
+void start_citizen_realtime_timer(AppContext *state)
 {
     stop_citizen_realtime_timer(state);
     if (state != NULL)
@@ -792,7 +795,7 @@ void start_citizen_realtime_timer(UiState *state)
 }
 
 
-void stop_citizen_realtime_timer(UiState *state)
+void stop_citizen_realtime_timer(AppContext *state)
 {
     if (state != NULL && state->citizenRefreshTimerId != 0) {
         g_source_remove(state->citizenRefreshTimerId);
@@ -805,7 +808,7 @@ void stop_citizen_realtime_timer(UiState *state)
 
 static void pick_date_clicked(GtkWidget *widget, gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkWidget *dialog;
     GtkWidget *cal;
     GtkWidget *content;
@@ -817,7 +820,7 @@ static void pick_date_clicked(GtkWidget *widget, gpointer user_data)
     dialog = gtk_dialog_new_with_buttons(
         "Pick a Date",
         GTK_WINDOW(ui_main_window),
-        GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+        static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
         "OK", GTK_RESPONSE_OK,
         "Cancel", GTK_RESPONSE_CANCEL,
         NULL);
@@ -827,8 +830,9 @@ static void pick_date_clicked(GtkWidget *widget, gpointer user_data)
 
     cal = gtk_calendar_new();
     gtk_calendar_set_display_options(GTK_CALENDAR(cal),
-        GTK_CALENDAR_SHOW_HEADING |
-        GTK_CALENDAR_SHOW_DAY_NAMES);
+        static_cast<GtkCalendarDisplayOptions>(
+            GTK_CALENDAR_SHOW_HEADING |
+            GTK_CALENDAR_SHOW_DAY_NAMES));
 
     content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
     gtk_container_set_border_width(GTK_CONTAINER(content), 12);
@@ -864,7 +868,7 @@ static void pick_date_clicked(GtkWidget *widget, gpointer user_data)
 static void citizen_parking_row_selected(GtkTreeSelection *selection,
                                          gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkTreeModel *model;
     GtkTreeIter iter;
     gchar *idText  = NULL;
@@ -912,22 +916,22 @@ static void citizen_parking_row_selected(GtkTreeSelection *selection,
                 GTK_COMBO_BOX(state->citizenService))));
         gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(state->citizenService),
                                   "No extra service");
-        for (i = 0; i < state->data->serviceCount; ++i) {
-            if (state->data->services[i].status == 1) {
+        for (i = 0; i < static_cast<int>(state->repo.getServicesPOD().size()); ++i) {
+            if (state->repo.getServicesPOD()[i].status == 1) {
                 char svcLabel[PARKY_NAME_LENGTH + 20];
                 char displayName[PARKY_NAME_LENGTH];
                 /* Translate storage underscores to spaces */
                 int k;
-                for (k = 0; state->data->services[i].name[k] != '\0' &&
+                for (k = 0; state->repo.getServicesPOD()[i].name[k] != '\0' &&
                             k < PARKY_NAME_LENGTH - 1; ++k) {
                     displayName[k] =
-                        state->data->services[i].name[k] == '_' ?
-                        ' ' : state->data->services[i].name[k];
+                        state->repo.getServicesPOD()[i].name[k] == '_' ?
+                        ' ' : state->repo.getServicesPOD()[i].name[k];
                 }
                 displayName[k] = '\0';
                 snprintf(svcLabel, sizeof(svcLabel), "%s (%.2f TND)",
                          displayName,
-                         (double)state->data->services[i].price);
+                         (double)state->repo.getServicesPOD()[i].price);
                 gtk_combo_box_text_append_text(
                     GTK_COMBO_BOX_TEXT(state->citizenService), svcLabel);
             }
@@ -943,7 +947,7 @@ static void citizen_parking_row_selected(GtkTreeSelection *selection,
 static void cancel_reservation_clicked(GtkWidget *widget,
                                         gpointer user_data)
 {
-    UiState *state = (UiState *)user_data;
+    AppContext *state = (AppContext *)user_data;
     GtkWidget *resTree;
     GtkTreeSelection *sel;
     GtkTreeModel *model;
@@ -969,9 +973,9 @@ static void cancel_reservation_clicked(GtkWidget *widget,
         return;
 
     /* Only allow cancellation of Pending reservations */
-    for (i = 0; i < state->data->reservationCount; ++i) {
-        if (state->data->reservations[i].id == resId) {
-            if (state->data->reservations[i].status != RESERVATION_PENDING) {
+    for (i = 0; i < static_cast<int>(state->repo.getReservationsPOD().size()); ++i) {
+        if (state->repo.getReservationsPOD()[i].id == resId) {
+            if (state->repo.getReservationsPOD()[i].status != RESERVATION_PENDING) {
                 show_message(state, GTK_MESSAGE_INFO,
                              "Cannot cancel",
                              "Only pending reservations can be cancelled.");
@@ -990,12 +994,7 @@ static void cancel_reservation_clicked(GtkWidget *widget,
             != GTK_RESPONSE_YES)
         return;
 
-    /* Remove the reservation */
-    for (i = index; i < state->data->reservationCount - 1; ++i)
-        state->data->reservations[i] = state->data->reservations[i + 1];
-    --state->data->reservationCount;
-
-    if (storage_save(state->data)) {
+    if (state->citizen.cancelReservation(state->activeUserId, resId)) {
         show_message(state, GTK_MESSAGE_INFO, "Reservation cancelled",
                      "Your reservation was cancelled.");
         refresh_citizen_tables(state);
@@ -1005,7 +1004,7 @@ static void cancel_reservation_clicked(GtkWidget *widget,
 }
 
 
-GtkWidget *citizen_view(UiState *state)
+GtkWidget *citizen_view(AppContext *state)
 {
     /* ---- outer shell ---- */
     GtkWidget *box   = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -1387,9 +1386,9 @@ GtkWidget *citizen_view(UiState *state)
     {
         int pi;
         char displayName[PARKY_NAME_LENGTH];
-        for (pi = 0; pi < state->data->parkingCount; ++pi) {
+        for (pi = 0; pi < static_cast<int>(state->repo.getParkingsPOD().size()); ++pi) {
             format_display_text(displayName, sizeof(displayName),
-                                state->data->parkings[pi].name);
+                                state->repo.getParkingsPOD()[pi].name);
             gtk_combo_box_text_append_text(
                 GTK_COMBO_BOX_TEXT(state->reviewParkingCombo),
                 displayName);

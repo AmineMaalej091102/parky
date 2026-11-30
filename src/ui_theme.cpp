@@ -1,7 +1,7 @@
 /* ui_theme.c - PARKY centralized GTK+ 3 theme and shared widget
  * builders: embedded GtkCssProvider stylesheet, styled buttons, tree-view
  * factory, pixbuf logo/avatar rendering, and the modal dialog helpers. */
-#include "ui_internal.h"
+#include "ui_internal.hpp"
 
 #include <cairo.h>
 #include <ctype.h>
@@ -124,7 +124,7 @@ gint show_dialog(GtkWindow *parent, GtkMessageType type,
 }
 
 
-void show_message(UiState *state, GtkMessageType type,
+void show_message(AppContext *state, GtkMessageType type,
                          const char *title, const char *message)
 {
     (void)state;
@@ -248,7 +248,7 @@ void style_button(GtkWidget *button, const char *background,
 }
 
 
-int confirm_destructive_action(UiState *state,
+int confirm_destructive_action(AppContext *state,
                                       const char *action,
                                       const char *details)
 {
@@ -317,7 +317,7 @@ GtkWidget *make_tree_view(const char *frameTitle,
 }
 
 
-GtkListStore *tree_store(UiState *state, GtkWidget *treeWidget)
+GtkListStore *tree_store(AppContext *state, GtkWidget *treeWidget)
 {
     GtkWidget *tree;
     (void)state;
@@ -327,7 +327,7 @@ GtkListStore *tree_store(UiState *state, GtkWidget *treeWidget)
 }
 
 
-int tree_selected_first_id(UiState *state, GtkWidget *treeWidget)
+int tree_selected_first_id(AppContext *state, GtkWidget *treeWidget)
 {
     GtkWidget *frameChild;
     GtkWidget *scroller;
