@@ -1,4 +1,4 @@
-- **Active Release:** v4.0.0 — test suite expanded to 229 checks (was 21), 0 failures, zero warnings under `-Wall -Wextra`.
-- **Coverage result:** 94.9% lines (was 41.5%), 95.6% functions, verified via `make coverage` + gcovr; branch coverage 63.8% (private `find*Index` helpers unreachable without friendship).
-- **New tests:** model getters/setters/POD round trips + `safeCopy` truncation, storage corrupt/truncated/trailing-byte headers, `seed`, `ensureDataDir` failure paths, legacy `.txt` auto-import (avatar `none` clearing, garbage lines, `.dat` persistence), full Admin/Agent/Citizen service matrices incl. CSV export, HTML receipt variants, billing, and 1000-record capacity guards.
-- **Note:** `registerUser` reuses `nextReservationId()` for user ids; expectations computed dynamically. Tracked build artifacts (`tests/test_suite` binary, gcov files, coverage.xml) restored after `make clean`.
+- **Active Release:** v4.0.0 — cppcheck style hints resolved and coverage gaps closed in the test suite.
+- **cppcheck:** the 3 raw counting loops in `tests/test_suite.cpp` replaced with `std::count_if` (`<algorithm>` added); no manual-count patterns remain.
+- **Coverage:** 95.1% lines (978/1028), 233 checks, 0 failures, zero warnings under `-Wall -Wextra`. Newly covered: `storage.cpp:187-188` (`init()` fast path on existing binary data) and `citoyen.cpp:302` (`containsWhitespace` whitespace/pipe branch).
+- **Uncoverable remainder (documented):** private `find*Index`/`findUserName`/`findParkingName` helpers, `validAuthField`'s dead trailing `return false`, block-merge closing-brace artifacts, and `ensureDataDir`'s non-EEXIST `mkdir` failure paths (need an unwritable parent).

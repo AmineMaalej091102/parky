@@ -8,6 +8,7 @@
 #include "citizen_service.hpp"
 #include "models.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -164,6 +165,12 @@ int test_heap_growth_and_binary_round_trip()
           reloaded.getParkingsPOD()[RECORDS - 1].totalSpots == 100 + RECORDS - 1 &&
           reloaded.getReservationsPOD()[RECORDS - 1].spotNumber == RECORDS - 1 + 10,
           "binary round trip preserves 501 parking and reservation records");
+
+    // init() must take the fast path when valid binary data with at least two
+    // parkings already exists (no seeding, no demo generation).
+    parky::StorageRepository viaInit;
+    check(viaInit.init() == 0 && viaInit.getParkingsPOD().size() == RECORDS,
+          "init loads existing binary data instead of regenerating demo data");
     return 1;
 }
 
@@ -736,16 +743,12 @@ int test_admin_service_full()
                       occupiedSpots * 100.0 / totalSpots),
           "global occupancy rate matches manual aggregation");
 
-    int approvedParking1 = 0;
-    int approvedTotal = 0;
-    for (const auto &r : repo.getReservationsPOD()) {
-        if (r.status == 1) {
-            ++approvedTotal;
-            if (r.parkingId == 1) {
-                ++approvedParking1;
-            }
-        }
-    }
+    const int approvedTotal = static_cast<int>(std::count_if(
+        repo.getReservationsPOD().begin(), repo.getReservationsPOD().end(),
+        [](const parky::ReservationPOD &r) { return r.status == 1; }));
+    const int approvedParking1 = static_cast<int>(std::count_if(
+        repo.getReservationsPOD().begin(), repo.getReservationsPOD().end(),
+        [](const parky::ReservationPOD &r) { return r.status == 1 && r.parkingId == 1; }));
     check(approxEqual(admin.parkingRevenue(1), approvedParking1 * 2.0),
           "parking revenue counts 2 TND per approved reservation");
     check(approxEqual(admin.globalRevenue(), approvedTotal * 2.0),
@@ -868,12 +871,9 @@ int test_agent_service_full()
     check(agent.approveReservation(2) &&
           repo.getReservationsPOD()[1].status == 1,
           "agent approves another reservation");
-    size_t parking1Count = 0;
-    for (const auto &r : repo.getReservationsPOD()) {
-        if (r.parkingId == 1) {
-            ++parking1Count;
-        }
-    }
+    size_t parking1Count = static_cast<size_t>(std::count_if(
+        repo.getReservationsPOD().begin(), repo.getReservationsPOD().end(),
+        [](const parky::ReservationPOD &r) { return r.parkingId == 1; }));
     check(agent.getReservationsForParking(1).size() == parking1Count,
           "getReservationsForParking filters by parking");
     check(agent.getReservationsForParking(9999).empty(),
@@ -937,6 +937,20 @@ int test_citizen_service_full()
     sameName.password = std::string("GoodPass") + "9";
     sameName.email = "other@example.test";
     check(!citizen.registerUser(sameName), "registration rejects duplicate names");
+
+    // Whitespace and pipe characters are rejected inside auth fields.
+    parky::User spaced = user;
+    spaced.setName("has space");
+    spaced.setEmail("spaced@example.test");
+    check(!citizen.registerUser(spaced),
+          "registration rejects names containing whitespace");
+    parky::User piped = user;
+    piped.setName("has|pipe");
+    piped.setEmail("piped@example.test");
+    check(!citizen.registerUser(piped),
+          "registration rejects names containing '|'");
+    check(!citizen.login("newcomer@example.test", std::string("bad pass")).has_value(),
+          "login rejects passwords containing whitespace");
 
     // Login validation matrix.
     check(citizen.login("newcomer@example.test", std::string("Good") + "Pass1") ==
@@ -1089,12 +1103,9 @@ int test_citizen_service_full()
           "receipt is empty for another citizen's reservation");
 
     // Reservation lookup per citizen.
-    size_t citizen7Count = 0;
-    for (const auto &r : repo.getReservationsPOD()) {
-        if (r.citizenId == 7) {
-            ++citizen7Count;
-        }
-    }
+    const size_t citizen7Count = static_cast<size_t>(std::count_if(
+        repo.getReservationsPOD().begin(), repo.getReservationsPOD().end(),
+        [](const parky::ReservationPOD &r) { return r.citizenId == 7; }));
     check(citizen.getReservationsForCitizen(7).size() == citizen7Count,
           "getReservationsForCitizen lists the citizen's bookings");
     check(citizen.getReservationsForCitizen(9999).empty(),
