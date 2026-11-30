@@ -339,8 +339,7 @@ int tree_selected_first_id(AppContext *state, GtkWidget *treeWidget)
     int id = 0;
 
     frameChild = gtk_bin_get_child(GTK_BIN(treeWidget));
-    scroller = GTK_IS_SCROLLED_WINDOW(frameChild) ?
-               frameChild : frameChild;
+    scroller = frameChild;
     tree = gtk_bin_get_child(GTK_BIN(scroller));
     selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
     model = gtk_tree_view_get_model(GTK_TREE_VIEW(tree));
@@ -370,7 +369,7 @@ void tree_select_id(GtkWidget *treeWidget, int id)
     gchar *text = NULL;
 
     frameChild = gtk_bin_get_child(GTK_BIN(treeWidget));
-    scroller = GTK_IS_SCROLLED_WINDOW(frameChild) ? frameChild : frameChild;
+    scroller = frameChild;
     tree = gtk_bin_get_child(GTK_BIN(scroller));
     store = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW(tree)));
     selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));

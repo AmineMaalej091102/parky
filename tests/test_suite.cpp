@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cerrno>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -229,10 +230,19 @@ int main()
         perror("create tests/tmp_data");
         return 1;
     }
-    if (chdir(TEST_DIR) != 0) {
-        perror("enter tests/tmp_data");
+    // Enter the sandbox through a directory file descriptor instead of a
+    // second name-based lookup; closing the mkdir->chdir race window.
+    int dirfd = open(TEST_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (dirfd < 0) {
+        perror("open tests/tmp_data");
         return 1;
     }
+    if (fchdir(dirfd) != 0) {
+        perror("enter tests/tmp_data");
+        close(dirfd);
+        return 1;
+    }
+    close(dirfd);
     remove_runtime_files();
     (void)mkdir("data", S_IRWXU);
     int result = test_heap_growth_and_binary_round_trip();

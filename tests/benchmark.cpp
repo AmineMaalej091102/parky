@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cerrno>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -99,6 +100,7 @@ int main()
     long firstSize;
     long secondSize;
     bool ok = true;
+    int dirfd;
 
     // Create the sandbox directory directly; tolerate it already existing
     // instead of probing with access()/stat() (avoids a TOCTOU race).
@@ -106,10 +108,19 @@ int main()
         perror("create tests/bench_tmp_data");
         return 1;
     }
-    if (chdir(BENCH_DIR) != 0) {
-        perror("enter tests/bench_tmp_data");
+    // Enter the sandbox through a directory file descriptor instead of a
+    // second name-based lookup; closing the mkdir->chdir race window.
+    dirfd = open(BENCH_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (dirfd < 0) {
+        perror("open tests/bench_tmp_data");
         return 1;
     }
+    if (fchdir(dirfd) != 0) {
+        perror("enter tests/bench_tmp_data");
+        close(dirfd);
+        return 1;
+    }
+    close(dirfd);
     cleanup_files();
     (void)mkdir("data", S_IRWXU);
 
