@@ -1,5 +1,4 @@
-- **Active Release:** v4.0.0 — added real unit test coverage reporting via gcovr for SonarQube Cloud.
-- **Coverage pipeline:** `make coverage` compiles `test_suite.cpp` + 4 backend sources with `--coverage -O0 -g`, runs 21/21 checks, emits SonarQube Generic Coverage XML (`coverage.xml`) filtered to storage/admin/agent/citoyen + models.hpp.
-- **Sonar config:** `sonar.coverageReportPaths=coverage.xml`; GUI/entry/tests excluded via `sonar.coverage.exclusions=src/main.cpp,src/ui*.cpp,tests/**`.
-- **CI:** `build-and-test` installs gcovr, runs `make coverage`, uploads `sonar-coverage` artifact; `sonarcloud` downloads it so the scanner picks up `coverage.xml`.
-- **Verified locally:** gcovr 8.8 produces a valid report with all 5 filtered files; `make clean` now also removes coverage artifacts (gcno/gcda land next to `tests/test_coverage`).
+- **Active Release:** v4.0.0 — test suite expanded to 229 checks (was 21), 0 failures, zero warnings under `-Wall -Wextra`.
+- **Coverage result:** 94.9% lines (was 41.5%), 95.6% functions, verified via `make coverage` + gcovr; branch coverage 63.8% (private `find*Index` helpers unreachable without friendship).
+- **New tests:** model getters/setters/POD round trips + `safeCopy` truncation, storage corrupt/truncated/trailing-byte headers, `seed`, `ensureDataDir` failure paths, legacy `.txt` auto-import (avatar `none` clearing, garbage lines, `.dat` persistence), full Admin/Agent/Citizen service matrices incl. CSV export, HTML receipt variants, billing, and 1000-record capacity guards.
+- **Note:** `registerUser` reuses `nextReservationId()` for user ids; expectations computed dynamically. Tracked build artifacts (`tests/test_suite` binary, gcov files, coverage.xml) restored after `make clean`.
