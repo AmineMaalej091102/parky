@@ -12,7 +12,7 @@ namespace parky {
 bool StorageRepository::ensureDataDir() {
     struct stat info;
 
-    if (mkdir(DATA_DIR, 0755) != 0 && errno != EEXIST) {
+    if (mkdir(DATA_DIR, S_IRWXU) != 0 && errno != EEXIST) {
         return false;
     }
     if (stat(DATA_DIR, &info) != 0 || !S_ISDIR(info.st_mode)) {
@@ -20,7 +20,7 @@ bool StorageRepository::ensureDataDir() {
     }
 
     std::string avatarsDir = std::string(DATA_DIR) + "/avatars";
-    if (mkdir(avatarsDir.c_str(), 0755) != 0 && errno != EEXIST) {
+    if (mkdir(avatarsDir.c_str(), S_IRWXU) != 0 && errno != EEXIST) {
         return false;
     }
     if (stat(avatarsDir.c_str(), &info) != 0 || !S_ISDIR(info.st_mode)) {
@@ -58,7 +58,7 @@ bool StorageRepository::loadLegacy() {
         if (parsed == 7) {
             user.role = roleValue;
             user.assignedParkingId = assignedParkingId;
-            std::strncpy(user.avatarPath, avatarPath, TEXT_LENGTH - 1);
+            safeCopy(user.avatarPath, TEXT_LENGTH, std::string(avatarPath));
             if (std::strcmp(user.avatarPath, "none") == 0)
                 user.avatarPath[0] = '\0';
         } else {

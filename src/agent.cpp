@@ -129,8 +129,8 @@ bool AgentService::submitIssue(int agentId, const std::string& subject, const st
     ComplaintPOD complaint{};
     complaint.id = nextComplaintId();
     complaint.citizenId = agentId; // Reusing citizenId field for reporter ID
-    std::strncpy(complaint.subject, subject.c_str(), 63);
-    std::strncpy(complaint.description, description.c_str(), 127);
+    safeCopy(complaint.subject, NAME_LENGTH, subject);
+    safeCopy(complaint.description, TEXT_LENGTH, description);
     complaint.status = 0; // Pending
 
     complaints.push_back(complaint);

@@ -84,8 +84,8 @@ bool CitizenService::reserveSpot(int citizenId, int parkingId,
             r.id = nextReservationId();
             r.citizenId = citizenId;
             r.parkingId = parkingId;
-            std::strncpy(r.date, date.c_str(), 63);
-            std::strncpy(r.time, time.c_str(), 63);
+            safeCopy(r.date, NAME_LENGTH, date);
+            safeCopy(r.time, NAME_LENGTH, time);
             r.spotNumber = spotNumber;
             r.status = 0; // Pending
 
@@ -151,7 +151,7 @@ bool CitizenService::submitReview(int citizenId, int parkingId, int rating, cons
     r.citizenId = citizenId;
     r.parkingId = parkingId;
     r.rating = rating;
-    std::strncpy(r.comment, comment.c_str(), 127);
+    safeCopy(r.comment, TEXT_LENGTH, comment);
 
     reviews.push_back(r);
     return storage_.save();
@@ -164,8 +164,8 @@ bool CitizenService::submitComplaint(int citizenId, const std::string& subject, 
     ComplaintPOD c{};
     c.id = nextComplaintId();
     c.citizenId = citizenId;
-    std::strncpy(c.subject, subject.c_str(), 63);
-    std::strncpy(c.description, description.c_str(), 127);
+    safeCopy(c.subject, NAME_LENGTH, subject);
+    safeCopy(c.description, TEXT_LENGTH, description);
     c.status = 0; // Pending
 
     complaints.push_back(c);

@@ -102,7 +102,7 @@ jobs:
           PY
 
       - name: Upload Sonar issue report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@f8a9ebda01991712911a613be9c8ee85a08ac5ca
         with:
           name: sonar-cppcheck
           path: sonar-cppcheck.json
@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@f8a9ebda01991712911a613be9c8ee85a08ac5ca
 
       - name: Build Docker image
         run: docker build -t parky:ci .
@@ -130,15 +130,15 @@ jobs:
     needs: build-and-test
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@f8a9ebda01991712911a613be9c8ee85a08ac5ca
 
       - name: Download cppcheck report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@f8a9ebda01991712911a613be9c8ee85a08ac5ca
         with:
           name: sonar-cppcheck
 
       - name: SonarCloud scan
-        uses: SonarSource/sonarqube-scan-action@v4
+        uses: SonarSource/sonarqube-scan-action@f8a9ebda01991712911a613be9c8ee85a08ac5ca
         # Block the workflow on scan failure only when a token is configured.
         continue-on-error: ${{ secrets.SONAR_TOKEN == '' }}
         env:

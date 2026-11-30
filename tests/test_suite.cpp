@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cerrno>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -222,7 +223,9 @@ int test_roles_and_business_logic()
 
 int main()
 {
-    if (mkdir(TEST_DIR, 0755) != 0 && access(TEST_DIR, F_OK) != 0) {
+    // Create the sandbox directory directly; tolerate it already existing
+    // instead of probing with access()/stat() (avoids a TOCTOU race).
+    if (mkdir(TEST_DIR, S_IRWXU) != 0 && errno != EEXIST) {
         perror("create tests/tmp_data");
         return 1;
     }
@@ -231,10 +234,10 @@ int main()
         return 1;
     }
     remove_runtime_files();
-    (void)mkdir("data", 0755);
+    (void)mkdir("data", S_IRWXU);
     int result = test_heap_growth_and_binary_round_trip();
     remove_runtime_files();
-    (void)mkdir("data", 0755);
+    (void)mkdir("data", S_IRWXU);
     if (!test_roles_and_business_logic()) {
         ++failures;
     }

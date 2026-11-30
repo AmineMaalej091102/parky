@@ -6,6 +6,7 @@
 #include "models.hpp"
 
 #include <cstdio>
+#include <cerrno>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -89,7 +90,9 @@ int main()
     long secondSize;
     bool ok = true;
 
-    if (mkdir(BENCH_DIR, 0755) != 0 && access(BENCH_DIR, F_OK) != 0) {
+    // Create the sandbox directory directly; tolerate it already existing
+    // instead of probing with access()/stat() (avoids a TOCTOU race).
+    if (mkdir(BENCH_DIR, S_IRWXU) != 0 && errno != EEXIST) {
         perror("create tests/bench_tmp_data");
         return 1;
     }
@@ -98,7 +101,7 @@ int main()
         return 1;
     }
     cleanup_files();
-    (void)mkdir("data", 0755);
+    (void)mkdir("data", S_IRWXU);
 
     parky::StorageRepository repo;
     repo.getParkingsPOD().resize(RECORDS);

@@ -4,12 +4,23 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <cstddef>
 #include <cstring>
 
 namespace parky {
 
 constexpr size_t NAME_LENGTH = 64;
 constexpr size_t TEXT_LENGTH = 128;
+
+// Copy src into dst, truncating to dstSize-1 bytes and always NUL-terminating.
+// Replaces raw bounded string copying so the CERT STR32-C rule is satisfied.
+inline void safeCopy(char* dst, std::size_t dstSize, const std::string& src) {
+    if (!dst || dstSize == 0) return;
+    std::size_t n = src.size();
+    if (n > dstSize - 1) n = dstSize - 1;
+    std::memcpy(dst, src.data(), n);
+    dst[n] = '\0';
+}
 
 enum class UserRole : int {
     Admin = 1,
@@ -154,10 +165,10 @@ public:
     UserPOD toPOD() const {
         UserPOD pod;
         pod.id = id;
-        std::strncpy(pod.name, name.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.password, password.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.email, email.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.avatarPath, avatarPath.c_str(), TEXT_LENGTH - 1);
+        safeCopy(pod.name, NAME_LENGTH, name);
+        safeCopy(pod.password, NAME_LENGTH, password);
+        safeCopy(pod.email, NAME_LENGTH, email);
+        safeCopy(pod.avatarPath, TEXT_LENGTH, avatarPath);
         pod.role = static_cast<int>(role);
         pod.assignedParkingId = assignedParkingId;
         return pod;
@@ -210,8 +221,8 @@ public:
     ParkingPOD toPOD() const {
         ParkingPOD pod;
         pod.id = id;
-        std::strncpy(pod.name, name.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.address, address.c_str(), TEXT_LENGTH - 1);
+        safeCopy(pod.name, NAME_LENGTH, name);
+        safeCopy(pod.address, TEXT_LENGTH, address);
         pod.totalSpots = totalSpots;
         pod.availableSpots = availableSpots;
         pod.status = status;
@@ -265,8 +276,8 @@ public:
         pod.id = id;
         pod.citizenId = citizenId;
         pod.parkingId = parkingId;
-        std::strncpy(pod.date, date.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.time, time.c_str(), NAME_LENGTH - 1);
+        safeCopy(pod.date, NAME_LENGTH, date);
+        safeCopy(pod.time, NAME_LENGTH, time);
         pod.spotNumber = spotNumber;
         pod.status = status;
         return pod;
@@ -308,8 +319,8 @@ public:
     ServicePOD toPOD() const {
         ServicePOD pod;
         pod.id = id;
-        std::strncpy(pod.name, name.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.description, description.c_str(), TEXT_LENGTH - 1);
+        safeCopy(pod.name, NAME_LENGTH, name);
+        safeCopy(pod.description, TEXT_LENGTH, description);
         pod.price = price;
         pod.status = status;
         return pod;
@@ -352,7 +363,7 @@ public:
         pod.citizenId = citizenId;
         pod.parkingId = parkingId;
         pod.rating = rating;
-        std::strncpy(pod.comment, comment.c_str(), TEXT_LENGTH - 1);
+        safeCopy(pod.comment, TEXT_LENGTH, comment);
         return pod;
     }
 
@@ -391,8 +402,8 @@ public:
         ComplaintPOD pod;
         pod.id = id;
         pod.citizenId = citizenId;
-        std::strncpy(pod.subject, subject.c_str(), NAME_LENGTH - 1);
-        std::strncpy(pod.description, description.c_str(), TEXT_LENGTH - 1);
+        safeCopy(pod.subject, NAME_LENGTH, subject);
+        safeCopy(pod.description, TEXT_LENGTH, description);
         pod.status = status;
         return pod;
     }
