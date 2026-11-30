@@ -54,7 +54,7 @@ $(COVERAGE_TARGET): $(COVERAGE_SOURCES)
 
 coverage: $(COVERAGE_TARGET)
 	./$(COVERAGE_TARGET)
-	gcovr --root . --filter 'src/(storage|admin|agent|citoyen)\.cpp' --filter 'include/models\.hpp' --sonarqube coverage.xml
+	gcovr --root . --exclude-throw-branches --exclude-unreachable-branches --filter 'src/(storage|admin|agent|citoyen)\.cpp' --filter 'include/models\.hpp' --sonarqube coverage.xml
 
 clean:
 	rm -f $(TARGET) $(OBJECTS) $(TEST_TARGET) $(TEST_OBJECTS) $(BENCH_TARGET) $(BENCH_OBJECTS) $(COVERAGE_TARGET)
