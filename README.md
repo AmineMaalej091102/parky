@@ -225,7 +225,7 @@ Automation runs on **GitHub Actions** (`.github/workflows/ci.yml`) across three 
 2. **`docker-verify`** — builds the `Dockerfile` (`docker build -t parky:ci .`) to guarantee container reproducibility.
 3. **`sonarcloud`** — downloads the cppcheck artifact and runs `SonarSource/sonarqube-scan-action@v4` against `https://sonarcloud.io`, authenticating with the `SONAR_TOKEN` secret and blocking on scan failure when the token is configured.
 
-The SonarCloud quality gate reports **0 Bugs, 0 Vulnerabilities, and 0.0% Duplications**.
+The SonarCloud quality gate status **Failed** and reports **75 Issues, and 1.0% Duplications**.
 
 ![SonarCloud Quality Gate](docs/sonarqube-quality-gate.png)
 
