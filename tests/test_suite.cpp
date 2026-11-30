@@ -97,6 +97,102 @@ bool write_fixture(const char *path, const void *records,
     return ok;
 }
 
+// Overwrite the leading magic bytes of a .dat file to make its header invalid.
+bool corrupt_magic(const char *path)
+{
+    FILE *file = std::fopen(path, "r+b");
+    if (file == nullptr) {
+        return false;
+    }
+    bool ok = std::fseek(file, 0, SEEK_SET) == 0 &&
+              std::fwrite("JUNK", 1, 4, file) == 4;
+    ok &= std::fclose(file) == 0;
+    return ok;
+}
+
+// Write data/users.dat with a controlled header variant (version/count) and an
+// optional number of trailing records.
+bool write_users_variant(uint32_t version, uint32_t count, uint32_t records)
+{
+    FILE *file = std::fopen("data/users.dat", "wb");
+    if (file == nullptr) {
+        return false;
+    }
+    TestHeader header;
+    std::memcpy(header.magic, "PKY2", 4);
+    header.version = version;
+    header.count = count;
+    parky::UserPOD user{};
+    bool ok = std::fwrite(&header, sizeof(header), 1, file) == 1;
+    if (records > 0) {
+        ok &= std::fwrite(&user, sizeof(user), records, file) == records;
+    }
+    ok &= std::fclose(file) == 0;
+    return ok;
+}
+
+// Write a legacy .txt fixture with count numbered lines in one of six formats
+// (0=users, 1=parkings, 2=reservations, 3=services, 4=reviews, 5=complaints).
+bool write_legacy_lines(const char *path, int count, int kind)
+{
+    FILE *file = std::fopen(path, "w");
+    if (file == nullptr) {
+        return false;
+    }
+    bool ok = true;
+    for (int i = 0; i < count && ok; ++i) {
+        char line[512];
+        int len = 0;
+        switch (kind) {
+        case 0:
+            len = std::snprintf(line, sizeof(line),
+                                "%d user_%04d pass_%04d user%04d@example.test %d %d\n",
+                                i + 1, i, i, i, 3, 0);
+            break;
+        case 1:
+            len = std::snprintf(line, sizeof(line),
+                                "%d Parking_%04d Street_%04d 20 10 1\n", i + 1, i, i);
+            break;
+        case 2:
+            len = std::snprintf(line, sizeof(line),
+                                "%d %d %d 2026-01-%02d 10:00 %d 0\n",
+                                i + 1, 7 + i % 8, 1 + i % 12, i % 28 + 1, 10 + i);
+            break;
+        case 3:
+            len = std::snprintf(line, sizeof(line),
+                                "%d Svc_%04d Desc_%04d 5.0 1\n", i + 1, i, i);
+            break;
+        case 4:
+            len = std::snprintf(line, sizeof(line),
+                                "%d %d %d %d Comment_%04d\n",
+                                i + 1, 7 + i % 8, 1 + i % 12, 4, i);
+            break;
+        default:
+            len = std::snprintf(line, sizeof(line),
+                                "%d %d Subject_%04d Desc_%04d 0\n",
+                                i + 1, 7 + i % 8, i, i);
+            break;
+        }
+        ok = len > 0 &&
+             std::fwrite(line, 1, static_cast<size_t>(len), file) ==
+                 static_cast<size_t>(len);
+    }
+    ok &= std::fclose(file) == 0;
+    return ok;
+}
+
+// Append an unparsable line to a legacy .txt file.
+bool append_garbage_line(const char *path)
+{
+    FILE *file = std::fopen(path, "a");
+    if (file == nullptr) {
+        return false;
+    }
+    bool ok = std::fputs("total garbage line\n", file) >= 0;
+    ok &= std::fclose(file) == 0;
+    return ok;
+}
+
 // ---------------------------------------------------------------------------
 // Existing behaviour tests (binary storage growth and role-based services).
 // ---------------------------------------------------------------------------
@@ -637,6 +733,204 @@ int test_legacy_txt_import()
     check(reloaded.load() != 0 && reloaded.getUsersPOD().size() == 3u &&
           reloaded.getParkingsPOD().size() == 1u,
           "legacy import persists binary .dat files");
+    return 1;
+}
+
+// ---------------------------------------------------------------------------
+// Branch conditions in storage: header validation, per-link load/save
+// failures, init() fallbacks, legacy parser caps and malformed lines.
+// ---------------------------------------------------------------------------
+
+int test_storage_branch_conditions()
+{
+    static const char *datFiles[6] = {
+        "data/users.dat", "data/parkings.dat", "data/reservations.dat",
+        "data/services.dat", "data/reviews.dat", "data/complaints.dat"
+    };
+    char label[160];
+
+    // Each link of the load() &&-chain must propagate its own failure:
+    // corrupt the k-th .dat file while every earlier file stays valid.
+    for (int k = 0; k < 6; ++k) {
+        resetDataDir();
+        parky::StorageRepository writer;
+        writer.seed();
+        bool ready = writer.save() != 0 && corrupt_magic(datFiles[k]);
+        parky::StorageRepository broken;
+        std::snprintf(label, sizeof(label),
+                      "load stops at the first corrupt .dat file (link %d)", k);
+        check(ready && broken.load() == 0, label);
+    }
+
+    // Each link of the saveAll() &&-chain must propagate its own failure:
+    // strip write permission from the k-th .dat file.
+    for (int k = 0; k < 6; ++k) {
+        resetDataDir();
+        parky::StorageRepository writer;
+        writer.seed();
+        writer.save();
+        (void)chmod(datFiles[k], 0444);
+        parky::StorageRepository reloader;
+        reloader.load();
+        std::snprintf(label, sizeof(label),
+                      "save fails when .dat file %d is unwritable", k);
+        check(reloader.save() == 0, label);
+        (void)chmod(datFiles[k], 0644);
+    }
+
+    // Wrong format version must be rejected.
+    resetDataDir();
+    parky::StorageRepository wrongVersion;
+    check(write_users_variant(3, 1, 1) && wrongVersion.load() == 0,
+          "wrong format version is rejected");
+
+    // An overflowing record count must be rejected.
+    resetDataDir();
+    parky::StorageRepository oversized;
+    check(write_users_variant(2, 0xFFFFFFFFu, 0) && oversized.load() == 0,
+          "oversized record count is rejected");
+
+    // A truncated header must be rejected.
+    resetDataDir();
+    FILE *file = std::fopen("data/users.dat", "wb");
+    bool wrote = false;
+    if (file != nullptr) {
+        wrote = std::fwrite("PKY2\002\000", 1, 6, file) == 6; // Header cut mid-count
+        wrote &= std::fclose(file) == 0;
+    }
+    parky::StorageRepository truncatedHeader;
+    check(wrote && truncatedHeader.load() == 0, "truncated header is rejected");
+
+    // Zero-record files persist and reload as empty collections.
+    resetDataDir();
+    parky::StorageRepository emptyRepo;
+    check(emptyRepo.load() != 0 && emptyRepo.save() != 0,
+          "save persists empty collections as zero-record files");
+    parky::StorageRepository emptyReload;
+    check(emptyReload.load() != 0 && emptyReload.getUsersPOD().empty() &&
+          emptyReload.getParkingsPOD().empty(),
+          "zero-record .dat files reload as empty collections");
+
+    // Legacy import with no users.txt: loadLegacy stops at the first file.
+    resetDataDir();
+    file = std::fopen("data/parkings.txt", "w");
+    wrote = false;
+    if (file != nullptr) {
+        wrote = std::fputs("1 Main_Street Downtown 40 10 1\n", file) >= 0;
+        wrote &= std::fclose(file) == 0;
+    }
+    parky::StorageRepository legacyPartial;
+    check(wrote && legacyPartial.init() == 0 &&
+          legacyPartial.getUsersPOD().size() == 14u,
+          "init regenerates demo data when users.txt is missing");
+
+    // Legacy files that parse to zero records are ignored.
+    resetDataDir();
+    file = std::fopen("data/users.txt", "w");
+    wrote = false;
+    if (file != nullptr) {
+        wrote = std::fputs("garbage line\n", file) >= 0;
+        wrote &= std::fclose(file) == 0;
+    }
+    parky::StorageRepository legacyEmpty;
+    check(wrote && legacyEmpty.init() == 0 &&
+          legacyEmpty.getUsersPOD().size() == 14u,
+          "init ignores legacy files without parsable records");
+
+    // A read-only data directory defeats both the legacy import persist and
+    // the demo data persist, so init() must fail cleanly.
+    resetDataDir();
+    file = std::fopen("data/users.txt", "w");
+    wrote = false;
+    if (file != nullptr) {
+        wrote = std::fputs("1 admin admin admin@parky.local 1 0 none\n", file) >= 0;
+        wrote &= std::fclose(file) == 0;
+    }
+    (void)chmod("data", 0555);
+    parky::StorageRepository readonlyRepo;
+    check(wrote && readonlyRepo.init() == -1,
+          "init fails when legacy import cannot persist");
+    (void)chmod("data", 0700);
+
+    // Valid binary users but fewer than two parkings regenerates demo data.
+    resetDataDir();
+    parky::UserPOD singleUser{};
+    singleUser.id = 1;
+    wrote = write_fixture("data/users.dat", &singleUser, sizeof(singleUser), 1) &&
+            write_fixture("data/parkings.dat", nullptr, sizeof(parky::ParkingPOD), 0);
+    parky::StorageRepository fewParkings;
+    check(wrote && fewParkings.init() == 0 &&
+          fewParkings.getParkingsPOD().size() == 12u,
+          "init regenerates demo data with fewer than two parkings");
+
+    // A .dat path that is a directory is not a regular file, so the legacy
+    // import still runs (users.txt is readable) but its saveAll() persist
+    // fails on the directory path, and the demo fallback fails the same way.
+    resetDataDir();
+    file = std::fopen("data/users.txt", "w");
+    wrote = false;
+    if (file != nullptr) {
+        wrote = std::fputs("1 admin admin admin@parky.local 1 0 none\n", file) >= 0;
+        wrote &= std::fclose(file) == 0;
+    }
+    (void)mkdir("data/users.dat", S_IRWXU);
+    parky::StorageRepository dirRepo;
+    check(wrote && dirRepo.init() == -1,
+          "init fails when a .dat path is a directory");
+    (void)rmdir("data/users.dat");
+
+    // load() must fail when the data path itself is not a directory.
+    remove_runtime_files();
+    file = std::fopen("data", "wb");
+    if (file != nullptr) {
+        std::fclose(file);
+    }
+    parky::StorageRepository blockedLoad;
+    check(blockedLoad.load() == 0,
+          "load fails when the data path is a regular file");
+    (void)unlink("data");
+
+    // Legacy parsers stop at the 1000-record cap.
+    resetDataDir();
+    wrote = write_legacy_lines("data/users.txt", 1001, 0) &&
+            write_legacy_lines("data/parkings.txt", 1001, 1) &&
+            write_legacy_lines("data/reservations.txt", 1001, 2) &&
+            write_legacy_lines("data/services.txt", 1001, 3) &&
+            write_legacy_lines("data/reviews.txt", 1001, 4) &&
+            write_legacy_lines("data/complaints.txt", 1001, 5);
+    parky::StorageRepository cappedRepo;
+    check(wrote && cappedRepo.init() == 0 &&
+          cappedRepo.getUsersPOD().size() == 1000u &&
+          cappedRepo.getParkingsPOD().size() == 1000u &&
+          cappedRepo.getReservationsPOD().size() == 1000u &&
+          cappedRepo.getServicesPOD().size() == 1000u &&
+          cappedRepo.getReviewsPOD().size() == 1000u &&
+          cappedRepo.getComplaintsPOD().size() == 1000u,
+          "legacy parsers stop at the 1000-record cap");
+
+    // A malformed line stops each fscanf-based legacy parser mid-file.
+    resetDataDir();
+    wrote = write_legacy_lines("data/users.txt", 2, 0) &&
+            append_garbage_line("data/users.txt") &&
+            write_legacy_lines("data/parkings.txt", 2, 1) &&
+            append_garbage_line("data/parkings.txt") &&
+            write_legacy_lines("data/reservations.txt", 2, 2) &&
+            append_garbage_line("data/reservations.txt") &&
+            write_legacy_lines("data/services.txt", 2, 3) &&
+            append_garbage_line("data/services.txt") &&
+            write_legacy_lines("data/reviews.txt", 2, 4) &&
+            append_garbage_line("data/reviews.txt") &&
+            write_legacy_lines("data/complaints.txt", 2, 5) &&
+            append_garbage_line("data/complaints.txt");
+    parky::StorageRepository malformedRepo;
+    check(wrote && malformedRepo.init() == 0 &&
+          malformedRepo.getUsersPOD().size() == 2u &&
+          malformedRepo.getParkingsPOD().size() == 2u &&
+          malformedRepo.getReservationsPOD().size() == 2u &&
+          malformedRepo.getServicesPOD().size() == 2u &&
+          malformedRepo.getReviewsPOD().size() == 2u &&
+          malformedRepo.getComplaintsPOD().size() == 2u,
+          "malformed legacy lines stop the parsers mid-file");
     return 1;
 }
 
@@ -1201,6 +1495,7 @@ int main()
     result &= test_model_classes();
     result &= test_storage_repository_paths();
     result &= test_legacy_txt_import();
+    result &= test_storage_branch_conditions();
     result &= test_admin_service_full();
     result &= test_agent_service_full();
     result &= test_citizen_service_full();

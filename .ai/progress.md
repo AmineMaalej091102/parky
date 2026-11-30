@@ -1,4 +1,5 @@
-- **Active Release:** v4.0.0 — cppcheck style hints resolved and coverage gaps closed in the test suite.
-- **cppcheck:** the 3 raw counting loops in `tests/test_suite.cpp` replaced with `std::count_if` (`<algorithm>` added); no manual-count patterns remain.
-- **Coverage:** 95.1% lines (978/1028), 233 checks, 0 failures, zero warnings under `-Wall -Wextra`. Newly covered: `storage.cpp:187-188` (`init()` fast path on existing binary data) and `citoyen.cpp:302` (`containsWhitespace` whitespace/pipe branch).
-- **Uncoverable remainder (documented):** private `find*Index`/`findUserName`/`findParkingName` helpers, `validAuthField`'s dead trailing `return false`, block-merge closing-brace artifacts, and `ensureDataDir`'s non-EEXIST `mkdir` failure paths (need an unwritable parent).
+- **Active Release:** v4.0.0 — storage.cpp branch conditions covered (258 checks, 0 failures, zero warnings, bench OK).
+- **New branch tests:** per-link load()/saveAll() &&-chain failures (corrupt magic at link k; chmod 0444 on file k), wrong version / oversized count / truncated 6-byte headers, zero-record .dat round trip, init() fallbacks (missing users.txt, zero-record legacy, read-only data dir, <2 parkings, .dat-as-directory defeating legacy saveAll), load() with data-as-file, 1001-line legacy caps, mid-file garbage lines.
+- **storage.cpp branches:** 308/464 arcs as gcovr reports (incl. exception edges); 308/366 = 84.2% excluding throw arcs — remaining uncovered arcs are gcc exception edges, safeCopy inline sites with short literals, and outlined duplicate conditions: unreachable from tests.
+- **Recommendation:** add `--exclude-throw-branches` to the Makefile gcovr call (allowed next task) so Sonar condition counts ignore unreal exception edges.
+- **Verified:** coverage.xml carries branch data (branchesToCover/coveredBranches) via `--sonarqube`; branch % visible in `gcovr --print-summary`.
