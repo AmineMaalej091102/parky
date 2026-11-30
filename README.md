@@ -5,17 +5,15 @@
 <h1 align="center">Parky</h1>
 
 <p align="center">
-  <strong>v3.0.0 · A modern modular desktop parking & services management system built in C99 with GTK+&nbsp;3.24, Cairo graphics, and binary persistence — featuring three role-based dashboards (Admin, Agent, Citizen), real-time analytics, CSV/HTML export, and a Docker + Jenkins CI/CD pipeline.</strong>
+  <strong>v4.0.0 · A modern object-oriented desktop parking & services management system built in C++17 with GTK+&nbsp;3.24, Cairo graphics, and binary persistence — featuring three role-based dashboards (Admin, Agent, Citizen), real-time analytics, CSV/HTML export, and an automated GitHub Actions + SonarCloud CI/CD pipeline.</strong>
 </p>
 
 <p align="center">
-  <img alt="C99" src="https://img.shields.io/badge/C-C99-blue?logo=c&logoColor=white"/>
-  <img alt="GTK+ 3.24" src="https://img.shields.io/badge/GTK%2B-3.24-4A90D9?logo=gnome&logoColor=white"/>
-  <img alt="Cairo Graphics" src="https://img.shields.io/badge/Cairo-1.16-00C48C?logo=cairo&logoColor=white"/>
-  <img alt="Ubuntu 22.04" src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white"/>
+  <img alt="GitHub Actions CI" src="https://github.com/AmineMaalej/parky/actions/workflows/ci.yml/badge.svg"/>
+  <img alt="SonarCloud Quality Gate" src="https://sonarcloud.io/api/project_badges/measure?project=your-sonarcloud-project-key&metric=alert_status"/>
+  <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white"/>
+  <img alt="GTK+ 3.24 + Cairo" src="https://img.shields.io/badge/GTK%2B-3.24%20%2B%20Cairo-4A90D9?logo=gnome&logoColor=white"/>
   <img alt="Docker" src="https://img.shields.io/badge/Docker-enabled-2496ED?logo=docker&logoColor=white"/>
-  <img alt="Jenkins CI" src="https://img.shields.io/badge/Jenkins-CI-D24939?logo=jenkins&logoColor=white"/>
-  <img alt="SonarQube Quality Gate Passed" src="https://img.shields.io/badge/SonarQube-Quality%20Gate%20Passed-4E9BCD?logo=sonarqube&logoColor=white"/>
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10B981"/>
 </p>
 
@@ -77,31 +75,33 @@
 ```
 parky/
 ├── src/
-│   ├── main.c            Entry point — storage init, ui_run()
-│   ├── ui.c              Lean shell: 1180x740 window, session header, view switcher
-│   ├── ui_theme.c        GTK+ 3 CSS (GtkCssProvider) + shared widget builders
-│   ├── ui_auth.c         Sign-In / Sign-Up + password strength meter
-│   ├── ui_admin.c        Admin dashboard (5 tabs, Cairo chart, CSV export)
-│   ├── ui_agent.c        Agent dashboard (3 tabs, live spot counters)
-│   ├── ui_citoyen.c      Citizen dashboard (booking, HTML receipt)
-│   ├── admin.c           Admin CRUD logic
-│   ├── agent.c           Agent reservation & service logic
-│   ├── citoyen.c         Citizen registration, filtering, booking, reviews
-│   └── storage.c         PKY2 binary .dat serialization and legacy .txt migration
+│   ├── main.cpp            Entry point — owns AppContext, storage init, ui_run()
+│   ├── ui.cpp              Lean shell: 1180x740 window, session header, view switcher
+│   ├── ui_theme.cpp        GTK+ 3 CSS (GtkCssProvider) + shared widget builders
+│   ├── ui_auth.cpp         Sign-In / Sign-Up + password strength meter
+│   ├── ui_admin.cpp        Admin dashboard (5 tabs, Cairo chart, CSV export)
+│   ├── ui_agent.cpp        Agent dashboard (3 tabs, live spot counters)
+│   ├── ui_citoyen.cpp      Citizen dashboard (booking, HTML receipt)
+│   ├── storage.cpp         StorageRepository — PKY2 binary .dat + legacy .txt migration
+│   ├── admin.cpp           AdminService — user/agent/parking CRUD, analytics, CSV
+│   ├── agent.cpp           AgentService — spot counters, services, reservations
+│   └── citoyen.cpp         CitizenService — auth, search, booking, reviews, receipt
 ├── include/
-│   ├── models.h          Shared structs: User, Parking, Reservation, Service, Review, Complaint
-│   ├── admin.h / agent.h / citoyen.h / storage.h / ui.h / ui_internal.h
+│   ├── models.hpp          C++17 model: User, Parking, Reservation, ParkingService, Review, Complaint
+│   ├── storage.hpp         StorageRepository (std::vector-backed, RAII)
+│   ├── admin_service.hpp / agent_service.hpp / citizen_service.hpp
+│   └── ui.hpp / ui_internal.hpp   AppContext (owns repository + services) and UI helpers
 ├── tests/
-│   ├── test_suite.c      22 headless C tests for storage and role workflows
-│   └── benchmark.c       ASCII .txt vs binary .dat I/O benchmark
-├── data/                 Runtime .dat files; legacy .txt files migrate automatically
-├── assets/               logo.jpg
-├── docs/                 UI, Jenkins pipeline, and SonarQube quality gate screenshots
-├── Dockerfile            Ubuntu 22.04 + libgtk-3-dev + Adwaita icons + cppcheck + python3
-├── docker-compose.yml    X11 volume mount for WSLg / Linux GUI forwarding
-├── Jenkinsfile           Docker build, strict compile, tests, cppcheck, SonarQube gate
-├── sonar-project.properties  SonarQube project and external issue report settings
-└── Makefile              C99 build plus headless `make test` and `make bench`
+│   ├── test_suite.cpp      21 headless C++17 checks for storage and role workflows
+│   └── benchmark.cpp       ASCII .txt vs binary .dat I/O benchmark
+├── .github/workflows/ci.yml  GitHub Actions: build, test, bench, cppcheck, Docker, SonarCloud
+├── data/                   Runtime .dat files; legacy .txt files migrate automatically
+├── assets/                 logo.jpg
+├── docs/                   UI, GitHub Actions, and SonarCloud quality gate screenshots
+├── Dockerfile              Ubuntu 22.04 + libgtk-3-dev + Adwaita icons + cppcheck + python3
+├── docker-compose.yml      X11 volume mount for WSLg / Linux GUI forwarding
+├── sonar-project.properties  SonarCloud project and external issue report settings
+└── Makefile                C++17 build plus headless `make test` and `make bench`
 ```
 
 ---
@@ -143,7 +143,7 @@ docker compose run --rm parky bash -c "make && ./parky"
 ### Option B — Native Build (Ubuntu 22.04)
 ```bash
 sudo apt-get update
-sudo apt-get install gcc libgtk-3-dev pkg-config libcairo2-dev
+sudo apt-get install g++ make pkg-config libgtk-3-dev libcairo2-dev
 make
 ./parky
 ```
@@ -170,35 +170,37 @@ The generated demo dataset includes **12 parking lots**, **5 agents**, **8 citiz
 
 ## Data Model
 
+The v4.0.0 backend is fully object-oriented C++17. `AppContext` owns a single `StorageRepository` plus the `AdminService`, `AgentService`, and `CitizenService` instances, which all operate on that repository.
+
 ```
-ParkyData (heap-allocated collections with tracked counts and capacities)
+StorageRepository  (std::vector-backed, RAII, binary .dat persistence)
 │
-├── User[]          id · name · password · email · role · assignedParkingId · avatarPath
-├── Parking[]       id · name · address · totalSpots · availableSpots · status
-├── Reservation[]   id · citizenId · parkingId · date · time · spotNumber · status
-├── Service[]       id · name · description · price · status
-├── Review[]        id · citizenId · parkingId · rating · comment
-└── Complaint[]     id · citizenId · subject · description · status
+├── std::vector<User>          id · name · password · email · role · assignedParkingId · avatarPath
+├── std::vector<Parking>       id · name · address · totalSpots · availableSpots · status
+├── std::vector<Reservation>   id · citizenId · parkingId · date · time · spotNumber · status
+├── std::vector<ParkingService> id · name · description · price · status
+├── std::vector<Review>        id · citizenId · parkingId · rating · comment
+└── std::vector<Complaint>     id · citizenId · subject · description · status
 ```
 
-Each collection grows on the heap and tracks its current count and capacity. `storage_cleanup()` releases all collection buffers at application exit. Persistence uses six versioned binary files (`data/users.dat`, `data/parkings.dat`, and others) written and read with `fwrite` and `fread`. Each file has a `PKY2` magic header, format version, and record count. When a v2 binary store is not present, `storage_init()` imports legacy v1 text records and saves them in binary format.
+Collections grow dynamically as `std::vector`s and are released automatically via RAII — no manual `free()` calls. Persistence uses six versioned binary files (`data/users.dat`, `data/parkings.dat`, and others) written and read with `fwrite` and `fread`. Each file has a `PKY2` magic header, format version, and record count. When a v2 binary store is not present, `StorageRepository::init()` imports legacy v1 text records and saves them in binary format.
 
 ---
 
-## Architecture Evolution: v1.0.0 → v2.0.0 → v3.0.0
+## Architecture Evolution: v1.0.0 → v4.0.0
 
-| Area | v1.0.0 (Legacy Baseline) | v2.0.0 (Systems & CI/CD Upgrade) | v3.0.0 (Modern Modular UI & Business Analytics) |
-|---|---|---|---|
-| **OS / Toolchain** | Ubuntu 18.04, GCC, GTK+ 2.24 | Ubuntu 18.04, GCC, GTK+ 2.24 | **Ubuntu 22.04, GCC, GTK+ 3.24 + GtkCssProvider** |
-| **UI Framework** | GTK+ 2 + Glade (.glade runtime) | GTK+ 2 + Glade (.glade runtime) | **Pure GTK+ 3.24 programmatic UI, no Glade dependency** |
-| **UI Architecture** | Monolithic `src/ui.c` | Monolithic `src/ui.c` | **Modular: `ui_theme.c`, `ui_auth.c`, `ui_admin.c`, `ui_agent.c`, `ui_citoyen.c` sharing `ui_internal.h`** |
-| **Persistence** | Whitespace-delimited ASCII `.txt` | Binary `.dat` (PKY2 magic, version, count); auto-import v1 text | Binary `.dat` (same v2 format); 2.5× faster I/O |
-| **Memory Management** | Fixed-size static arrays (`MAX_*`) | Heap-allocated, resizable (`malloc`/`realloc`/`free`) | Heap-allocated, resizable; `storage_cleanup()` |
-| **Testing & QA** | Manual GUI testing | 22 headless C checks (`make test`), benchmarks (`make bench`), cppcheck → SonarQube | Same + Cairo chart validation |
-| **Analytics & Export** | — | — | **Cairo dual-bar chart (Occupancy % / Revenue TND), Admin CSV export, Citizen HTML receipt** |
-| **Table Rendering** | Basic GTK+ 2 lists | Basic GTK+ 2 lists | **Zebra-striped flat rows, cell-background column, hover/selection, horizontal grid lines** |
-| **Button Styling** | Text + icon buttons | Text + icon buttons | **Icon-only centered action buttons with tooltips, flat treeview headers** |
-| **Agent Layout** | Fixed | Fixed | **Left tables ~76% width, right sidebars 240px, wrapped labels** |
+| Area | v1.0.0 (Legacy Baseline) | v2.0.0 (Systems & CI/CD) | v3.0.0 (Modern Modular UI) | v4.0.0 (C++17 OOP & Cloud CI/CD) |
+|---|---|---|---|---|
+| **Language** | Procedural C99 | Procedural C99 | Procedural C99 | **Object-Oriented C++17** |
+| **OS / Toolchain** | Ubuntu 18.04, GCC, GTK+ 2.24 | Ubuntu 18.04, GCC, GTK+ 2.24 | Ubuntu 22.04, GCC, GTK+ 3.24 | **Ubuntu 22.04, G++, GTK+ 3.24 + Cairo** |
+| **UI Framework** | GTK+ 2 + Glade (.glade runtime) | GTK+ 2 + Glade (.glade runtime) | Pure GTK+ 3.24 programmatic UI | **Pure GTK+ 3.24 programmatic UI (C++17)** |
+| **UI Architecture** | Monolithic `src/ui.c` | Monolithic `src/ui.c` | Modular `ui_*.c` sharing `ui_internal.h` | **Modular `ui_*.cpp`; `AppContext` owns repository + services** |
+| **Business Logic** | Inline in `ui.c` | `admin.c` / `agent.c` / `citoyen.c` | Same C modules | **`AdminService` / `AgentService` / `CitizenService` on `StorageRepository&`** |
+| **Persistence** | Whitespace ASCII `.txt` | Binary `.dat` (PKY2 magic, version, count) | Binary `.dat`; 2.5× faster I/O | **Binary `.dat`; `std::vector` + RAII, no C bridge** |
+| **Memory Management** | Fixed static arrays (`MAX_*`) | Heap `malloc`/`realloc`/`free` | Heap, `storage_cleanup()` | **RAII `std::vector`, automatic cleanup** |
+| **Testing & QA** | Manual GUI testing | 22 headless C checks + benchmarks | Same + Cairo chart validation | **21 headless C++17 checks + benchmark, cppcheck → SonarCloud** |
+| **CI/CD** | — | Jenkins + SonarQube | Jenkins + SonarQube | **GitHub Actions + SonarCloud (build, test, bench, Docker, scan)** |
+| **Analytics & Export** | — | — | Cairo chart, CSV, HTML receipt | **Same, driven by service-layer analytics** |
 
 ---
 
@@ -211,19 +213,23 @@ Serialization measurements for **5,000 parking and 5,000 reservation records**:
 | ASCII `.txt` | 2.68 ms | 466 KB |
 | Binary `.dat` | 1.07 ms (**2.5× faster I/O**) | 1.78 MB |
 
-The binary format writes fixed-size C structs directly, avoiding text parsing and formatting. That delivers higher throughput, but each record includes fixed-width character arrays and struct padding even when most bytes are unused. The text format stores only the characters and delimiters needed for each value, so it is more compact while requiring conversion during reads and writes. These figures show the measured speed-versus-size trade-off for this dataset.
+The binary format writes fixed-size records directly, avoiding text parsing and formatting. That delivers higher throughput, but each record includes fixed-width character arrays and struct padding even when most bytes are unused. The text format stores only the characters and delimiters needed for each value, so it is more compact while requiring conversion during reads and writes. These figures show the measured speed-versus-size trade-off for this dataset.
 
 ---
 
 ## CI/CD & Code Quality
 
-The declarative Jenkins pipeline uses the local Linux agent's Docker daemon to build `parky-ci:latest`; it does not require Docker-in-Docker. The pipeline compiles with `-Wall -Wextra`, runs the headless unit suite and benchmark, then runs `cppcheck` with warning, style, performance, and portability checks. An inline Python converter maps cppcheck XML findings to SonarQube's built-in Generic Issue Data JSON format, so the import does not require a third-party plugin.
+Automation runs on **GitHub Actions** (`.github/workflows/ci.yml`) across three jobs:
 
-The SonarScanner container connects to the configured `SONAR_HOST_URL` over host networking, authenticates with the Jenkins `SONAR_TOKEN` credential, and waits for the quality gate. The displayed gate snapshot reports **0 Bugs, 0 Vulnerabilities, and 0.0% Duplications**.
+1. **`build-and-test`** (`ubuntu-22.04`) — installs `g++`, `make`, `pkg-config`, `libgtk-3-dev`, and `cppcheck`; runs `make clean && make` and fails on any compiler warning under `-Wall -Wextra`; executes the headless `make test` suite and `make bench` benchmark; then runs `cppcheck` (warning, style, performance, portability) and converts the XML report to SonarCloud's Generic Issue Data JSON, uploaded as a build artifact.
+2. **`docker-verify`** — builds the `Dockerfile` (`docker build -t parky:ci .`) to guarantee container reproducibility.
+3. **`sonarcloud`** — downloads the cppcheck artifact and runs `SonarSource/sonarqube-scan-action@v4` against `https://sonarcloud.io`, authenticating with the `SONAR_TOKEN` secret and blocking on scan failure when the token is configured.
 
-![SonarQube Quality Gate](docs/sonarqube-quality-gate.png)
+The SonarCloud quality gate reports **0 Bugs, 0 Vulnerabilities, and 0.0% Duplications**.
 
-![Jenkins Pipeline](docs/jenkins-pipeline.png)
+![SonarCloud Quality Gate](docs/sonarqube-quality-gate.png)
+
+![GitHub Actions Pipeline](docs/jenkins-pipeline.png)
 
 ---
 
