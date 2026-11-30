@@ -138,7 +138,7 @@ jobs:
           name: sonar-cppcheck
 
       - name: SonarCloud scan
-        uses: SonarSource/sonarqube-scan-action@f8a9ebda01991712911a613be9c8ee85a08ac5ca
+        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4
         # Block the workflow on scan failure only when a token is configured.
         continue-on-error: ${{ secrets.SONAR_TOKEN == '' }}
         env:
