@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img alt="GitHub Actions CI" src="https://github.com/AmineMaalej/parky/actions/workflows/ci.yml/badge.svg"/>
-  <img alt="SonarCloud Quality Gate" src="https://sonarcloud.io/api/project_badges/measure?project=your-sonarcloud-project-key&metric=alert_status"/>
+  <img alt="GitHub Actions CI" src="https://github.com/AmineMaalej091102/parky/actions/workflows/ci.yml/badge.svg"/>
+  <img alt="SonarCloud Quality Gate" src="https://sonarcloud.io/api/project_badges/measure?project=AmineMaalej091102_parky&metric=alert_status"/>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white"/>
   <img alt="GTK+ 3.24 + Cairo" src="https://img.shields.io/badge/GTK%2B-3.24%20%2B%20Cairo-4A90D9?logo=gnome&logoColor=white"/>
   <img alt="Docker" src="https://img.shields.io/badge/Docker-enabled-2496ED?logo=docker&logoColor=white"/>
@@ -229,7 +229,7 @@ The SonarCloud quality gate reports **0 Bugs, 0 Vulnerabilities, and 0.0% Duplic
 
 ![SonarCloud Quality Gate](docs/sonarqube-quality-gate.png)
 
-![GitHub Actions Pipeline](docs/jenkins-pipeline.png)
+![GitHub Actions Pipeline](docs/githubactions-pipeline.png)
 
 ---
 
