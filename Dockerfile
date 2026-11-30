@@ -19,4 +19,9 @@ ENV DISPLAY=:0
 
 WORKDIR /app
 
+# Run as an unprivileged user by default (do not run the container as root).
+RUN useradd -m -s /bin/bash parky \
+    && chown -R parky:parky /app
+USER parky
+
 CMD ["/bin/bash"]

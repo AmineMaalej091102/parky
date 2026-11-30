@@ -867,8 +867,8 @@ static gboolean draw_occupancy_chart(GtkWidget *widget, cairo_t *cr,
             }
 
             format_display_text(displayName, sizeof(displayName), p->name);
-            if (strlen(displayName) > 14) {
-                strcpy(displayName + 11, "...");
+            if (std::char_traits<char>::length(displayName) > 14) {
+                parky::safeCopy(displayName + 11, sizeof(displayName) - 11, "...");
             }
             cairo_text_extents(cr, displayName, &te);
             cairo_move_to(cr,

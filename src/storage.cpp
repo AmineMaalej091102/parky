@@ -230,35 +230,35 @@ void StorageRepository::seedData() {
 
     UserPOD admin{};
     admin.id = 1;
-    std::strcpy(admin.name, "admin");
-    std::strcpy(admin.password, "admin");
-    std::strcpy(admin.email, "admin@parky.local");
+    safeCopy(admin.name, sizeof(admin.name), "admin");
+    safeCopy(admin.password, sizeof(admin.password), "admin");
+    safeCopy(admin.email, sizeof(admin.email), "admin@parky.local");
     admin.role = 1; // USER_ADMIN
     admin.assignedParkingId = 0;
     users.push_back(admin);
 
     UserPOD agent{};
     agent.id = 2;
-    std::strcpy(agent.name, "agent");
-    std::strcpy(agent.password, "agent");
-    std::strcpy(agent.email, "agent@parky.local");
+    safeCopy(agent.name, sizeof(agent.name), "agent");
+    safeCopy(agent.password, sizeof(agent.password), "agent");
+    safeCopy(agent.email, sizeof(agent.email), "agent@parky.local");
     agent.role = 2; // USER_AGENT
     agent.assignedParkingId = 1;
     users.push_back(agent);
 
     UserPOD citizen{};
     citizen.id = 3;
-    std::strcpy(citizen.name, "citizen");
-    std::strcpy(citizen.password, "citizen");
-    std::strcpy(citizen.email, "citizen@parky.local");
+    safeCopy(citizen.name, sizeof(citizen.name), "citizen");
+    safeCopy(citizen.password, sizeof(citizen.password), "citizen");
+    safeCopy(citizen.email, sizeof(citizen.email), "citizen@parky.local");
     citizen.role = 3; // USER_CITIZEN
     citizen.assignedParkingId = 0;
     users.push_back(citizen);
 
     ParkingPOD parking{};
     parking.id = 1;
-    std::strcpy(parking.name, "Central_Parking");
-    std::strcpy(parking.address, "City_Center");
+    safeCopy(parking.name, sizeof(parking.name), "Central_Parking");
+    safeCopy(parking.address, sizeof(parking.address), "City_Center");
     parking.totalSpots = 50;
     parking.availableSpots = 50;
     parking.status = 1;
@@ -266,8 +266,8 @@ void StorageRepository::seedData() {
 
     ServicePOD service{};
     service.id = 1;
-    std::strcpy(service.name, "Car_Wash");
-    std::strcpy(service.description, "Basic_exterior_wash");
+    safeCopy(service.name, sizeof(service.name), "Car_Wash");
+    safeCopy(service.description, sizeof(service.description), "Basic_exterior_wash");
     service.price = 10.0f;
     service.status = 1;
     services.push_back(service);
@@ -307,9 +307,9 @@ bool StorageRepository::generateDemoData() {
     {
         UserPOD u{};
         u.id = 1;
-        std::strcpy(u.name, "admin");
-        std::strcpy(u.password, "admin");
-        std::strcpy(u.email, "admin@parky.local");
+        safeCopy(u.name, sizeof(u.name), "admin");
+        safeCopy(u.password, sizeof(u.password), "admin");
+        safeCopy(u.email, sizeof(u.email), "admin@parky.local");
         u.role = 1; // USER_ADMIN
         users.push_back(u);
     }
@@ -317,9 +317,9 @@ bool StorageRepository::generateDemoData() {
     for (int i = 0; i < 5; ++i) {
         UserPOD u{};
         u.id = i + 2;
-        std::strcpy(u.name, agentNames[i]);
-        std::strcpy(u.password, "agent123");
-        std::strcpy(u.email, agentEmails[i]);
+        safeCopy(u.name, sizeof(u.name), agentNames[i]);
+        safeCopy(u.password, sizeof(u.password), "agent123");
+        safeCopy(u.email, sizeof(u.email), agentEmails[i]);
         u.role = 2; // USER_AGENT
         u.assignedParkingId = i + 1;
         users.push_back(u);
@@ -327,9 +327,9 @@ bool StorageRepository::generateDemoData() {
     for (int i = 0; i < 8; ++i) {
         UserPOD u{};
         u.id = 7 + i;
-        std::strcpy(u.name, citizenNames[i]);
-        std::strcpy(u.password, "citizen123");
-        std::strcpy(u.email, citizenEmails[i]);
+        safeCopy(u.name, sizeof(u.name), citizenNames[i]);
+        safeCopy(u.password, sizeof(u.password), "citizen123");
+        safeCopy(u.email, sizeof(u.email), citizenEmails[i]);
         u.role = 3; // USER_CITIZEN
         users.push_back(u);
     }
@@ -338,8 +338,8 @@ bool StorageRepository::generateDemoData() {
     for (int i = 0; i < 12; ++i) {
         ParkingPOD p{};
         p.id = i + 1;
-        std::strcpy(p.name, parkingNames[i]);
-        std::strcpy(p.address, parkingAddresses[i]);
+        safeCopy(p.name, sizeof(p.name), parkingNames[i]);
+        safeCopy(p.address, sizeof(p.address), parkingAddresses[i]);
         int spots = 60 + i * 20;
         int occupied = 12 + i * 4;
         p.totalSpots = spots;
@@ -365,8 +365,8 @@ bool StorageRepository::generateDemoData() {
     for (int i = 0; i < 6; ++i) {
         ServicePOD s{};
         s.id = i + 1;
-        std::strcpy(s.name, serviceNames[i]);
-        std::strcpy(s.description, serviceDescriptions[i]);
+        safeCopy(s.name, sizeof(s.name), serviceNames[i]);
+        safeCopy(s.description, sizeof(s.description), serviceDescriptions[i]);
         s.price = prices[i];
         s.status = 1;
         services.push_back(s);
@@ -380,8 +380,8 @@ bool StorageRepository::generateDemoData() {
         r.parkingId = 1 + (i % 12);
         const char* date = i % 3 == 0 ? "2026-12-01" : (i % 3 == 1 ? "2026-12-02" : "2026-12-03");
         const char* time = i % 3 == 0 ? "09:00" : (i % 3 == 1 ? "14:30" : "18:00");
-        std::strcpy(r.date, date);
-        std::strcpy(r.time, time);
+        safeCopy(r.date, sizeof(r.date), date);
+        safeCopy(r.time, sizeof(r.time), time);
         r.spotNumber = 10 + i;
         int status = i < 6 ? 0 : (i < 13 ? 1 : (i < 16 ? 3 : 2));
         r.status = status;
@@ -396,7 +396,7 @@ bool StorageRepository::generateDemoData() {
         r.parkingId = 1 + (i % 12);
         r.rating = 3 + (i % 3);
         const char* comment = i % 2 == 0 ? "Clean_and_secure_parking" : "Easy_access_and_helpful_staff";
-        std::strcpy(r.comment, comment);
+        safeCopy(r.comment, sizeof(r.comment), comment);
         reviews.push_back(r);
     }
 
@@ -408,8 +408,8 @@ bool StorageRepository::generateDemoData() {
         const char* subject = i % 2 == 0 ? "Spot_availability" : "Payment_issue";
         const char* desc = i % 3 == 0 ? "Reserved_spot_was_occupied" :
                            (i % 3 == 1 ? "Incorrect_tariff_displayed" : "Parking_signage_needs_update");
-        std::strcpy(c.subject, subject);
-        std::strcpy(c.description, desc);
+        safeCopy(c.subject, sizeof(c.subject), subject);
+        safeCopy(c.description, sizeof(c.description), desc);
         c.status = (i == 3 || i == 7) ? 2 : 0;
         complaints.push_back(c);
     }

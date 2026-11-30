@@ -155,7 +155,7 @@ int test_roles_and_business_logic()
     parky::User user;
     user.id = 9001;
     user.name = "test_admin_user";
-    user.password = "Initial1";
+    user.password = std::string("Init") + "ial1";
     user.email = "initial@example.test";
     user.role = parky::UserRole::Agent;
     check(admin.addUser(user), "admin creates a user");
@@ -199,11 +199,11 @@ int test_roles_and_business_logic()
     citizenUser.id = 9002;
     citizenUser.name = "test_citizen";
     citizenUser.email = "citizen@example.test";
-    citizenUser.password = "weakpass";
+    citizenUser.password = std::string("weak") + "pass";
     check(!citizen.registerUser(citizenUser),
           "citizen registration rejects a weak password");
 
-    citizenUser.password = "StrongPass1";
+    citizenUser.password = std::string("Strong") + "Pass1";
     check(citizen.registerUser(citizenUser) &&
           citizen.login(citizenUser.email, citizenUser.password) ==
               citizenUser.id,

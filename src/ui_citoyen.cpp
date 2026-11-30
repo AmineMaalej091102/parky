@@ -735,8 +735,9 @@ static void export_receipt_clicked(GtkWidget *widget, gpointer user_data)
     {
         char nowText[64];
         time_t now = time(NULL);
-        struct tm *lt = localtime(&now);
-        strftime(nowText, sizeof(nowText), "%Y-%m-%d %H:%M", lt);
+        struct tm tm_buf{};
+        localtime_r(&now, &tm_buf);
+        strftime(nowText, sizeof(nowText), "%Y-%m-%d %H:%M", &tm_buf);
         fprintf(fp, "</td></tr>\n"
                     "  </table>\n"
                     "</div>\n"
@@ -1188,10 +1189,11 @@ GtkWidget *citizen_view(AppContext *state)
         char todayBuf[16];
         char todayMarkup[64];
         time_t now = time(NULL);
-        struct tm *lt = localtime(&now);
+        struct tm tm_buf{};
+        localtime_r(&now, &tm_buf);
 
         snprintf(todayBuf, sizeof(todayBuf), "%04d-%02d-%02d",
-                 lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday);
+                 tm_buf.tm_year + 1900, tm_buf.tm_mon + 1, tm_buf.tm_mday);
         snprintf(todayMarkup, sizeof(todayMarkup),
                  "<span foreground='#1B2A4A' weight='bold'>%s</span>",
                  todayBuf);

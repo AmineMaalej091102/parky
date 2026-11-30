@@ -216,7 +216,7 @@ static void choose_profile_photo_clicked(GtkWidget *widget,
     if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
         selected = gtk_file_chooser_get_filename(
             GTK_FILE_CHOOSER(dialog));
-        mkdir("data/avatars", 0755);
+        mkdir("data/avatars", S_IRWXU);
         snprintf(target, sizeof(target),
                  "data/avatars/user-%d.jpg", state->activeUserId);
         source = fopen(selected, "rb");

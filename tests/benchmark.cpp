@@ -25,8 +25,18 @@ double elapsed_seconds(const struct timespec *start,
 
 long file_size(const char *path)
 {
-    struct stat info;
-    return stat(path, &info) == 0 ? static_cast<long>(info.st_size) : -1L;
+    // Open directly and measure by seeking to the end; no stat() pre-check.
+    FILE *file = std::fopen(path, "rb");
+    if (file == nullptr) {
+        return -1L;
+    }
+    if (std::fseek(file, 0, SEEK_END) != 0) {
+        std::fclose(file);
+        return -1L;
+    }
+    long size = std::ftell(file);
+    std::fclose(file);
+    return size;
 }
 
 bool write_ascii(const parky::StorageRepository &repo)

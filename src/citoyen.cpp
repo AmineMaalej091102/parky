@@ -128,7 +128,7 @@ bool CitizenService::bookService(int citizenId, int parkingId, int serviceId) {
             r.id = nextReservationId();
             r.citizenId = citizenId;
             r.parkingId = parkingId;
-            std::strcpy(r.date, "service");
+            safeCopy(r.date, sizeof(r.date), "service");
             std::snprintf(r.time, sizeof(r.time), "service-%d", serviceId);
             r.spotNumber = 0;
             r.status = 0; // Pending

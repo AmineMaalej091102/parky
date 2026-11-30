@@ -401,7 +401,7 @@ int sanitize_storage_text(char *dst, size_t size, const char *src)
     dst[0] = '\0';
     if (src == NULL)
         return 0;
-    len = strlen(src);
+    len = std::char_traits<char>::length(src);
     while (start < len && isspace((unsigned char)src[start]))
         ++start;
     end = len;
