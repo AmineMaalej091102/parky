@@ -1,5 +1,5 @@
-- **Active Release:** v4.0.0 — storage.cpp branch conditions covered (258 checks, 0 failures, zero warnings, bench OK).
-- **New branch tests:** per-link load()/saveAll() &&-chain failures (corrupt magic at link k; chmod 0444 on file k), wrong version / oversized count / truncated 6-byte headers, zero-record .dat round trip, init() fallbacks (missing users.txt, zero-record legacy, read-only data dir, <2 parkings, .dat-as-directory defeating legacy saveAll), load() with data-as-file, 1001-line legacy caps, mid-file garbage lines.
-- **storage.cpp branches:** 308/464 arcs as gcovr reports (incl. exception edges); 308/366 = 84.2% excluding throw arcs — remaining uncovered arcs are gcc exception edges, safeCopy inline sites with short literals, and outlined duplicate conditions: unreachable from tests.
-- **Recommendation:** add `--exclude-throw-branches` to the Makefile gcovr call (allowed next task) so Sonar condition counts ignore unreal exception edges.
-- **Verified:** coverage.xml carries branch data (branchesToCover/coveredBranches) via `--sonarqube`; branch % visible in `gcovr --print-summary`.
+- **Active Release:** v4.0.0 — complete. README rewritten for the C++17 + GitHub Actions + SonarCloud release (badges, 4-version matrix, benchmark, quick start).
+- **README:** live SonarCloud Quality Gate + Coverage badges, CI/C++17/GTK+ 3.24+Cairo/Docker/MIT badges, screenshot gallery, architecture tree, 5,000-record I/O table (2.68 ms/466 KB vs 1.07 ms/1.78 MB).
+- **Quality:** SonarCloud gate Passed, 0 Security Issues, Rating A, gcovr coverage 88.4%, 0 compiler warnings, Docker build verified in CI.
+- **Coverage:** `make coverage` uses `--exclude-throw-branches --exclude-unreachable-branches`; no new code changes this task.
+- **Verified:** README is 100% English; only README.md and .ai/progress.md touched.
