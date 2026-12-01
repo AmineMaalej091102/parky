@@ -1,7 +1,8 @@
 # Project: Parky (Portfolio Revival)
 - **Domain:** Desktop Parking & Services Management System (Roles: Admin, Parking Agent, Citizen).
 - **Features:** CRUD users/parkings/agents, agent-parking assignment, real-time spot status, parking services, reservations, reviews, complaints (réclamations), + bonus (billing/tariffs, occupancy stats, multi-criteria search/filter).
-- **Tech Stack:** C++17 (`g++ -std=c++17 -Wall -Wextra`), GTK+ 3.24+ (Ubuntu 22.04), binary `.dat` persistence (`PKY2` v2 header), Cairo analytics.
+- **Tech Stack:** C++17 (`-Wall -Wextra`), CMake 3.16+ (Linux, Windows/MSYS2-MinGW64, macOS), GTK 4 (Ubuntu 22.04), binary `.dat` persistence (`PKY2` v2 header), Cairo analytics.
+- **Build (v5.0.0):** Root `CMakeLists.txt` exposes `parky` (GTK4 GUI), `test_suite`, and `benchmark` (headless, zero GTK), plus `-DENABLE_COVERAGE=ON` for gcovr. `Makefile` is a thin wrapper around `cmake -B build && cmake --build build`.
 - **Architecture (v4.0.0, 100% C++17):** Object-oriented model + services + UI, no C bridge.
   - Model: `models.hpp` (`User`, `Parking`, `Reservation`, `ParkingService`, `Review`, `Complaint` + POD mirrors), `storage.hpp`/`src/storage.cpp` (`StorageRepository`, binary `.dat` per entity, legacy `.txt` import + v1→v2 upgrade in `init()`).
   - Services (operate on `StorageRepository&`): `admin_service.hpp`/`src/admin.cpp` (user/agent/parking CRUD, agent assignment, complaint resolve/delete, occupancy & revenue analytics, CSV export), `agent_service.hpp`/`src/agent.cpp` (assigned-parking lookup, atomic `freeSpot`/`occupySpot`, service CRUD, reservation approve/reject, issue reporting), `citizen_service.hpp`/`src/citoyen.cpp` (auth, strong-password registration, multi-criteria search, spot+service booking with TND tariff, cancellation, review/complaint, HTML receipt).
@@ -10,10 +11,11 @@
 - **Environment Constraints (STRICT):**
   - Host: Windows + WSL2 + Docker Desktop (Ubuntu 22.04 dual boot must remain untouched).
   - NEVER suggest VMware, VirtualBox, Vagrant, or a new WSL distro.
-  - Run/build inside Docker (ubuntu:22.04 + build-essential + pkg-config + libgtk-3-dev + cppcheck + python3) via WSLg GUI.
+  - Run/build inside Docker (ubuntu:22.04 + build-essential + cmake + pkg-config + libgtk-4-dev + adwaita-icon-theme + librsvg2-common + cppcheck + gcovr + python3) via WSLg GUI.
 - **Git & Release Roadmap:**
   - Fresh clean GitHub repo (main, dev, feat/*). Conventional Commits (feat:, refactor:, docs:, chore:).
   - **v1.0.0:** Authentic legacy C/GTK2 code, .txt ASCII persistence, static arrays / O(n) search, clean folder structure, Dockerized, recruiter-ready README.
   - **v2.0.0:** Refactored modular C, binary persistence (.dat via fwrite/fread), dynamic data structures (linked lists/hash), memory safety (malloc/free).
   - **v3.0.0:** Modernized build environment (Ubuntu 22.04 + GTK+ 3 replacing legacy Ubuntu 18.04 + GTK+ 2/Glade), no runtime Glade dependency.
   - **v4.0.0:** 100% C++17 migration — OOP model + `StorageRepository` (V4.1), service classes (V4.2), UI/entry/tests (V4.3); all C bridge headers and `.c` files removed; Makefile builds pure C++17.
+  - **v5.0.0:** Cross-platform build + modern container — CMake 3.16+ targets `parky`/`test_suite`/`benchmark`, `ENABLE_COVERAGE` for gcovr, Makefile as a thin CMake wrapper, ubuntu:22.04 container upgraded to GTK 4 (V5.1); GTK 4 UI source migration follows in the next lot.

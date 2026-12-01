@@ -5,15 +5,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
+        cmake \
         pkg-config \
-        libgtk-3-dev \
+        libgtk-4-dev \
         adwaita-icon-theme \
         hicolor-icon-theme \
         librsvg2-common \
         cppcheck \
+        gcovr \
         python3 \
-    && rm -rf /var/lib/apt/lists/* \
-    && gtk-update-icon-cache -f /usr/share/icons/Adwaita
+    && rm -rf /var/lib/apt/lists/*
 
 ENV DISPLAY=:0
 

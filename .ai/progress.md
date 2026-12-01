@@ -1,5 +1,5 @@
-- **Active Release:** v4.0.0 — complete. README rewritten for the C++17 + GitHub Actions + SonarCloud release (badges, 4-version matrix, benchmark, quick start).
-- **README:** live SonarCloud Quality Gate + Coverage badges, CI/C++17/GTK+ 3.24+Cairo/Docker/MIT badges, screenshot gallery, architecture tree, 5,000-record I/O table (2.68 ms/466 KB vs 1.07 ms/1.78 MB).
-- **Quality:** SonarCloud gate Passed, 0 Security Issues, Rating A, gcovr coverage 88.4%, 0 compiler warnings, Docker build verified in CI.
-- **Coverage:** `make coverage` uses `--exclude-throw-branches --exclude-unreachable-branches`; no new code changes this task.
-- **Verified:** README is 100% English; only README.md and .ai/progress.md touched.
+- **Active Release:** v5.0.0 — Lot V5.1 complete: root `CMakeLists.txt` (CMake 3.16+, C++17) builds `parky` (GTK4), `test_suite`, and `benchmark`; `-DENABLE_COVERAGE=ON` adds `--coverage -O0 -g` plus a gcovr target.
+- **Container:** `ubuntu:22.04` installs cmake, libgtk-4-dev, adwaita-icon-theme, librsvg2-common, cppcheck, gcovr, and python3; the non-root `parky` user is preserved; Docker image build verified with GTK 4.6.9.
+- **Makefile:** Thin CMake wrapper preserving `all`, `run`, `test`, `bench`, `coverage`, and `clean`; headless targets build with zero GTK via `-DPARKY_BUILD_GUI=OFF`.
+- **Verified:** 258/258 tests pass on the host and in Docker, benchmark runs, and `make coverage` writes the Sonar `coverage.xml` for core files; GTK 4 API migration of the UI sources remains for the next lot.
+- **Scope:** touched only CMakeLists.txt, Makefile, Dockerfile, .ai/context.md, and .ai/progress.md.
