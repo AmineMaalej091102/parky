@@ -19,3 +19,6 @@ data/avatars/*
 
 # Binary runtime persistence
 data/*.dat
+
+# Generated files
+compile_commands.json
