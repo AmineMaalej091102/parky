@@ -22,7 +22,7 @@ void style_button(GtkWidget *button, const char *background,
                   const char *foreground);
 void style_action_button(GtkWidget *button, const char *bgHex,
                          const char *prelightHex, const char *fgHex);
-gint show_dialog(GtkWindow *parent, GtkMessageType type,
+void show_dialog(GtkWindow *parent, GtkMessageType type,
                  const char *title, const char *msg);
 void show_message(AppContext *state, GtkMessageType type,
                   const char *title, const char *message);
@@ -65,6 +65,7 @@ int confirm_destructive_action(AppContext *state, const char *action,
                                const char *details);
 
 // ---- ui.cpp: session shell ----
+void ui_on_activate(GtkApplication *app, AppContext *state);
 void set_page(AppContext *state, int page);
 void refresh_dashboard_identity(AppContext *state);
 GtkWidget *make_dashboard_header(AppContext *state, const char *role);

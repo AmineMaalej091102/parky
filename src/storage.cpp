@@ -417,4 +417,8 @@ bool StorageRepository::generateDemoData() {
     return saveAll();
 }
 
+void StorageRepository::cleanup() {
+    // Intentionally lightweight: persistence is explicit through save().
+}
+
 } // namespace parky

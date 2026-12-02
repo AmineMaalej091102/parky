@@ -1,4 +1,4 @@
-/* ui.cpp - PARKY UI shell: 1180x740 main window, top session header with
+/* ui.cpp - PARKY GTK 4 shell: 1180x740 main window, top session header with
  * sign-out, and the role-based view switcher. */
 #include "ui_internal.hpp"
 
@@ -32,22 +32,21 @@ static void sign_out(AppContext *state)
     stop_citizen_realtime_timer(state);
     state->activeUserId = 0;
     refresh_dashboard_identity(state);
-    gtk_entry_set_text(GTK_ENTRY(state->loginEmail), "");
-    gtk_entry_set_text(GTK_ENTRY(state->loginPassword), "");
+    gtk_editable_set_text(GTK_EDITABLE(state->loginEmail), "");
+    gtk_editable_set_text(GTK_EDITABLE(state->loginPassword), "");
     set_page(state, 0);
 }
 
 
-static void sign_out_clicked(GtkWidget *widget, gpointer user_data)
+static void sign_out_clicked(GtkButton *button, gpointer user_data)
 {
-    (void)widget;
+    (void)button;
     sign_out(static_cast<AppContext *>(user_data));
 }
 
 
 GtkWidget *make_dashboard_header(AppContext *state, const char *role)
 {
-    GtkWidget *event = gtk_event_box_new();
     GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *spacer = gtk_label_new("");
@@ -66,13 +65,16 @@ GtkWidget *make_dashboard_header(AppContext *state, const char *role)
     const char *badgeColor;
     int i;
     int loadedAvatar = 0;
+
     if (logoPixbuf == NULL)
         logoPixbuf = make_parky_logo();
     avatar = gtk_image_new_from_pixbuf(logoPixbuf);
     gtk_widget_set_size_request(avatar, 36, 36);
-    gtk_widget_set_name(event, "parky-header");
-    gtk_container_set_border_width(GTK_CONTAINER(header), 8);
-    gtk_widget_set_size_request(avatar, 36, 36);
+    gtk_widget_set_name(header, "parky-header");
+    gtk_widget_set_margin_start(header, 8);
+    gtk_widget_set_margin_end(header, 8);
+    gtk_widget_set_margin_top(header, 8);
+    gtk_widget_set_margin_bottom(header, 8);
 
     const auto &users = state->repo.getUsersPOD();
     for (i = 0; i < static_cast<int>(users.size()); ++i) {
@@ -98,20 +100,20 @@ GtkWidget *make_dashboard_header(AppContext *state, const char *role)
         gtk_image_set_from_pixbuf(GTK_IMAGE(avatar), defaultAvatar);
         g_object_unref(defaultAvatar);
     }
-    snprintf(identityText, sizeof(identityText),
-             "Signed in: %s", name);
-    snprintf(identityMarkup, sizeof(identityMarkup),
-             "<span foreground='white' weight='bold'>%s</span>",
-             identityText);
+    std::snprintf(identityText, sizeof(identityText),
+                  "Signed in: %s", name);
+    std::snprintf(identityMarkup, sizeof(identityMarkup),
+                  "<span foreground='white' weight='bold'>%s</span>",
+                  identityText);
     gtk_label_set_markup(GTK_LABEL(identity), identityMarkup);
-    badgeColor = strcmp(role, "ADMIN") == 0 ? "#1F5FBF" :
-                 strcmp(role, "AGENT") == 0 ? "#287A4D" : "#8A5A00";
-    snprintf(badgeMarkup, sizeof(badgeMarkup),
-             "<span background='%s' foreground='white' weight='bold'>  %s  </span>",
-             badgeColor, role);
+    badgeColor = std::strcmp(role, "ADMIN") == 0 ? "#1F5FBF" :
+                 std::strcmp(role, "AGENT") == 0 ? "#287A4D" : "#8A5A00";
+    std::snprintf(badgeMarkup, sizeof(badgeMarkup),
+                  "<span background='%s' foreground='white' weight='bold'>  %s  </span>",
+                  badgeColor, role);
     gtk_label_set_markup(GTK_LABEL(badge), badgeMarkup);
-    if (strcmp(role, "ADMIN") == 0) state->adminIdentity = identity;
-    else if (strcmp(role, "AGENT") == 0) state->agentIdentity = NULL;
+    if (std::strcmp(role, "ADMIN") == 0) state->adminIdentity = identity;
+    else if (std::strcmp(role, "AGENT") == 0) state->agentIdentity = NULL;
     else state->citizenIdentity = identity;
     {
         GdkPixbuf *brandLogoPixbuf = gdk_pixbuf_scale_simple(
@@ -122,26 +124,22 @@ GtkWidget *make_dashboard_header(AppContext *state, const char *role)
             "<span foreground='white' size='large' weight='bold'>PARKY</span>\n"
             "<span foreground='#E5EAF3' size='small'>"
             "Smart Parking and Urban Mobility Management</span>");
-        gtk_box_pack_start(GTK_BOX(brandText), brandTitle,
-                           FALSE, FALSE, 0);
-        gtk_box_pack_start(GTK_BOX(brand), brandLogo,
-                           FALSE, FALSE, 0);
-        gtk_box_pack_start(GTK_BOX(brand), brandText,
-                           FALSE, FALSE, 4);
+        gtk_box_append(GTK_BOX(brandText), brandTitle);
+        gtk_box_append(GTK_BOX(brand), brandLogo);
+        gtk_box_append(GTK_BOX(brand), brandText);
         g_object_unref(brandLogoPixbuf);
     }
-    gtk_box_pack_start(GTK_BOX(header), brand, FALSE, FALSE, 8);
-    gtk_box_pack_start(GTK_BOX(header), spacer, TRUE, TRUE, 0);
-    /* For CITIZEN: show only badge + sign-out (no avatar or name text) */
-    gtk_box_pack_start(GTK_BOX(profile), badge, FALSE, FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(profile), signOut, FALSE, FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(header), profile, FALSE, FALSE, 8);
+    gtk_box_append(GTK_BOX(header), brand);
+    gtk_widget_set_hexpand(spacer, TRUE);
+    gtk_box_append(GTK_BOX(header), spacer);
+    gtk_box_append(GTK_BOX(profile), badge);
+    gtk_box_append(GTK_BOX(profile), signOut);
+    gtk_box_append(GTK_BOX(header), profile);
     style_button(signOut, "#F4F7FB", "#1B2A4A");
-    gtk_container_add(GTK_CONTAINER(event), header);
     g_object_unref(logoPixbuf);
     g_signal_connect(signOut, "clicked",
                      G_CALLBACK(sign_out_clicked), state);
-    return event;
+    return header;
 }
 
 
@@ -157,10 +155,10 @@ void refresh_dashboard_identity(AppContext *state)
             break;
         }
     }
-    snprintf(identityText, sizeof(identityText), "Signed in: %s", name);
-    snprintf(identityMarkup, sizeof(identityMarkup),
-             "<span foreground='white' weight='bold'>%s</span>",
-             identityText);
+    std::snprintf(identityText, sizeof(identityText), "Signed in: %s", name);
+    std::snprintf(identityMarkup, sizeof(identityMarkup),
+                  "<span foreground='white' weight='bold'>%s</span>",
+                  identityText);
     if (state->adminIdentity != NULL)
         gtk_label_set_markup(GTK_LABEL(state->adminIdentity), identityMarkup);
     if (state->agentIdentity != NULL)
@@ -195,63 +193,60 @@ void set_page(AppContext *state, int page)
 }
 
 
-static void on_window_destroy(GtkWidget *widget, gpointer user_data)
+static gboolean on_window_close_request(GtkWindow *window, gpointer user_data)
 {
-    (void)widget;
+    (void)window;
     AppContext *state = static_cast<AppContext *>(user_data);
     stop_agent_realtime_timer(state);
     stop_admin_realtime_timer(state);
     stop_citizen_realtime_timer(state);
-    gtk_main_quit();
+    return FALSE;
 }
 
 
-int ui_run(AppContext &state, int argc, char **argv)
+void ui_on_activate(GtkApplication *app, AppContext *state)
 {
-    GtkWidget *window;
+    GtkWidget *window = gtk_application_window_new(app);
 
-    gtk_init(&argc, &argv);
-    window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     ui_main_window = window;
     gtk_window_set_title(GTK_WINDOW(window), "Parky");
     gtk_window_set_default_size(GTK_WINDOW(window), 1180, 740);
-    gtk_window_set_position(GTK_WINDOW(window), GTK_WIN_POS_CENTER);
-    gtk_container_set_border_width(GTK_CONTAINER(window), 8);
-    g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), &state);
+    g_signal_connect(window, "close-request",
+                     G_CALLBACK(on_window_close_request), state);
 
-    state.notebook = gtk_notebook_new();
-    gtk_notebook_set_show_tabs(GTK_NOTEBOOK(state.notebook), FALSE);
-    gtk_notebook_set_scrollable(GTK_NOTEBOOK(state.notebook), TRUE);
-    gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
-                             login_view(&state),
+    state->notebook = gtk_notebook_new();
+    gtk_notebook_set_show_tabs(GTK_NOTEBOOK(state->notebook), FALSE);
+    gtk_notebook_set_scrollable(GTK_NOTEBOOK(state->notebook), TRUE);
+    gtk_notebook_append_page(GTK_NOTEBOOK(state->notebook),
+                             login_view(state),
                              make_stock_tab("Login",
                                             "dialog-password-symbolic"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
-                             admin_view(&state),
+    gtk_notebook_append_page(GTK_NOTEBOOK(state->notebook),
+                             admin_view(state),
                              make_stock_tab("Admin",
                                             "dialog-password-symbolic"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
-                             agent_view(&state),
+    gtk_notebook_append_page(GTK_NOTEBOOK(state->notebook),
+                             agent_view(state),
                              make_stock_tab("Agent", "document-edit-symbolic"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
-                             citizen_view(&state),
+    gtk_notebook_append_page(GTK_NOTEBOOK(state->notebook),
+                             citizen_view(state),
                              make_stock_tab("Citizen",
                                             "dialog-password-symbolic"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(state.notebook),
-                             signup_view(&state),
+    gtk_notebook_append_page(GTK_NOTEBOOK(state->notebook),
+                             signup_view(state),
                              make_stock_tab("Sign Up",
                                             "list-add-symbolic"));
 
     {
         GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-        gtk_box_pack_start(GTK_BOX(root), state.notebook, TRUE, TRUE, 0);
-        gtk_container_add(GTK_CONTAINER(window), root);
-        state.root = root;
+        gtk_widget_set_hexpand(state->notebook, TRUE);
+        gtk_widget_set_vexpand(state->notebook, TRUE);
+        gtk_box_append(GTK_BOX(root), state->notebook);
+        gtk_window_set_child(GTK_WINDOW(window), root);
+        state->root = root;
     }
 
     gtk_widget_set_name(window, "parky-window");
     load_parky_css();
-    gtk_widget_show_all(window);
-    gtk_main();
-    return 0;
+    gtk_window_present(GTK_WINDOW(window));
 }

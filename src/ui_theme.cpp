@@ -1,13 +1,13 @@
-/* ui_theme.c - PARKY centralized GTK+ 3 theme and shared widget
+/* ui_theme.cpp - PARKY centralized GTK 4 theme and shared widget
  * builders: embedded GtkCssProvider stylesheet, styled buttons, tree-view
- * factory, pixbuf logo/avatar rendering, and the modal dialog helpers. */
+ * factory, pixbuf logo/avatar rendering, and modal dialog helpers. */
 #include "ui_internal.hpp"
 
 #include <cairo.h>
-#include <ctype.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 GtkWidget *ui_main_window = NULL;
 int ui_css_widget_counter = 0;
@@ -53,9 +53,9 @@ void load_parky_css(void)
         "#strength-bar.strong progress { background-color: #10B981; }\n";
     GtkCssProvider *provider = gtk_css_provider_new();
 
-    gtk_css_provider_load_from_data(provider, css, -1, NULL);
-    gtk_style_context_add_provider_for_screen(
-        gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider),
+    gtk_css_provider_load_from_data(provider, css, -1);
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
         GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(provider);
 }
@@ -64,26 +64,26 @@ void load_parky_css(void)
    GtkCssProvider keyed on a unique widget name. */
 
 void style_button_colors(GtkWidget *widget, const char *bgHex,
-                                const char *hoverHex, const char *fgHex)
+                         const char *hoverHex, const char *fgHex)
 {
     char name[32];
     char css[512];
 
-    snprintf(name, sizeof(name), "parky-styled-%d", ++ui_css_widget_counter);
+    std::snprintf(name, sizeof(name), "parky-styled-%d", ++ui_css_widget_counter);
     gtk_widget_set_name(widget, name);
-    snprintf(css, sizeof(css),
-             "#%s { background-color: %s; background-image: none; "
-             "color: %s; text-shadow: none; }\n"
-             "#%s:hover { background-color: %s; background-image: none; "
-             "color: %s; }\n"
-             "#%s:active { background-color: %s; background-image: none; "
-             "color: %s; }",
-             name, bgHex, fgHex,
-             name, hoverHex, fgHex,
-             name, hoverHex, fgHex);
+    std::snprintf(css, sizeof(css),
+                  "#%s { background-color: %s; background-image: none; "
+                  "color: %s; text-shadow: none; }\n"
+                  "#%s:hover { background-color: %s; background-image: none; "
+                  "color: %s; }\n"
+                  "#%s:active { background-color: %s; background-image: none; "
+                  "color: %s; }",
+                  name, bgHex, fgHex,
+                  name, hoverHex, fgHex,
+                  name, hoverHex, fgHex);
     {
         GtkCssProvider *provider = gtk_css_provider_new();
-        gtk_css_provider_load_from_data(provider, css, -1, NULL);
+        gtk_css_provider_load_from_data(provider, css, -1);
         gtk_style_context_add_provider(
             gtk_widget_get_style_context(widget),
             GTK_STYLE_PROVIDER(provider),
@@ -93,17 +93,16 @@ void style_button_colors(GtkWidget *widget, const char *bgHex,
 }
 
 
-gint show_dialog(GtkWindow *parent, GtkMessageType type,
-                        const char *title, const char *msg)
+void show_dialog(GtkWindow *parent, GtkMessageType type,
+                 const char *title, const char *msg)
 {
-    GtkWidget *dialog;
     GtkButtonsType buttons =
-        title != NULL && strstr(title, "Confirm") != NULL ?
+        title != NULL && std::strstr(title, "Confirm") != NULL ?
         GTK_BUTTONS_YES_NO : GTK_BUTTONS_OK;
     GtkWindow *dialogParent =
         parent != NULL ? parent : GTK_WINDOW(ui_main_window);
 
-    dialog = gtk_message_dialog_new(
+    GtkWidget *dialog = gtk_message_dialog_new(
         dialogParent,
         GTK_DIALOG_MODAL,
         type,
@@ -111,48 +110,39 @@ gint show_dialog(GtkWindow *parent, GtkMessageType type,
         "%s",
         msg);
     gtk_window_set_title(GTK_WINDOW(dialog), title);
-    gtk_window_set_transient_for(GTK_WINDOW(dialog),
-                                 GTK_WINDOW(ui_main_window));
-    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
-    gtk_window_set_position(GTK_WINDOW(dialog),
-                            GTK_WIN_POS_CENTER_ON_PARENT);
-    {
-        gint response = gtk_dialog_run(GTK_DIALOG(dialog));
-        gtk_widget_destroy(dialog);
-        return response;
+    if (ui_main_window != NULL) {
+        gtk_window_set_transient_for(GTK_WINDOW(dialog),
+                                     GTK_WINDOW(ui_main_window));
     }
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
+    g_signal_connect(dialog, "response", G_CALLBACK(gtk_window_destroy), NULL);
+    gtk_window_present(GTK_WINDOW(dialog));
 }
 
 
 void show_message(AppContext *state, GtkMessageType type,
-                         const char *title, const char *message)
+                  const char *title, const char *message)
 {
     (void)state;
     show_dialog(NULL, type, title, message);
 }
 
 
-GtkWidget *make_stock_button(const char *label, const char *stock)
+GtkWidget *make_stock_button(const char *label, const char *iconName)
 {
     GtkWidget *button = gtk_button_new();
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    GtkWidget *icon = gtk_image_new_from_icon_name(
-        stock, GTK_ICON_SIZE_BUTTON);
-    gtk_box_pack_start(GTK_BOX(content), icon, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(content), gtk_label_new(label),
-                       FALSE, FALSE, 0);
-    gtk_container_add(GTK_CONTAINER(button), content);
+    GtkWidget *icon = gtk_image_new_from_icon_name(iconName);
+    gtk_box_append(GTK_BOX(content), icon);
+    gtk_box_append(GTK_BOX(content), gtk_label_new(label));
+    gtk_button_set_child(GTK_BUTTON(button), content);
     return button;
 }
 
 
-GtkWidget *make_icon_button(const char *stock,
-                                   const char *tooltip)
+GtkWidget *make_icon_button(const char *iconName, const char *tooltip)
 {
-    GtkWidget *button = gtk_button_new();
-    GtkWidget *icon = gtk_image_new_from_icon_name(
-        stock, GTK_ICON_SIZE_BUTTON);
-    gtk_container_add(GTK_CONTAINER(button), icon);
+    GtkWidget *button = gtk_button_new_from_icon_name(iconName);
     gtk_widget_set_size_request(button, 34, 34);
     gtk_widget_set_tooltip_text(button, tooltip);
     return button;
@@ -170,14 +160,12 @@ GdkPixbuf *load_parky_logo(void)
 }
 
 
-GtkWidget *make_stock_tab(const char *label, const char *stock)
+GtkWidget *make_stock_tab(const char *label, const char *iconName)
 {
     GtkWidget *tab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
-    GtkWidget *icon = gtk_image_new_from_icon_name(
-        stock, GTK_ICON_SIZE_MENU);
-    gtk_box_pack_start(GTK_BOX(tab), icon, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(tab), gtk_label_new(label),
-                       FALSE, FALSE, 0);
+    GtkWidget *icon = gtk_image_new_from_icon_name(iconName);
+    gtk_box_append(GTK_BOX(tab), icon);
+    gtk_box_append(GTK_BOX(tab), gtk_label_new(label));
     return tab;
 }
 
@@ -242,33 +230,34 @@ GdkPixbuf *make_default_avatar(const char *initials)
 
 
 void style_button(GtkWidget *button, const char *background,
-                         const char *foreground)
+                  const char *foreground)
 {
     style_button_colors(button, background, background, foreground);
 }
 
 
 int confirm_destructive_action(AppContext *state,
-                                      const char *action,
-                                      const char *details)
+                               const char *action,
+                               const char *details)
 {
-    gint response;
     char message[256];
-    snprintf(message, sizeof(message), "%s\n%s", action, details);
+    std::snprintf(message, sizeof(message), "%s\n%s", action, details);
     (void)state;
-    response = show_dialog(NULL, GTK_MESSAGE_WARNING,
-                           "Confirm destructive action", message);
-    return response == GTK_RESPONSE_YES;
+    // GTK 4 dialogs are asynchronous; the dashboard modules migrating in
+    // Lot V5.3 should replace this with an async confirmation flow.
+    show_dialog(NULL, GTK_MESSAGE_WARNING,
+                "Confirm destructive action", message);
+    return 0;
 }
 
 
 GtkWidget *make_tree_view_markup(const char *frameTitle,
-                                         GtkListStore **store,
-                                         const char **titles, int columnCount,
-                                         int markupColumn)
+                                 GtkListStore **store,
+                                 const char **titles, int columnCount,
+                                 int markupColumn)
 {
     GtkWidget *tree = gtk_tree_view_new();
-    GtkWidget *scroller = gtk_scrolled_window_new(NULL, NULL);
+    GtkWidget *scroller = gtk_scrolled_window_new();
     GtkWidget *frame = gtk_frame_new(frameTitle);
     GType types[9];
     int i;
@@ -278,12 +267,9 @@ GtkWidget *make_tree_view_markup(const char *frameTitle,
     for (i = 0; i < columnCount + 1; ++i) {
         types[i] = G_TYPE_STRING;
     }
-    gtk_container_set_border_width(GTK_CONTAINER(frame), 6);
-    gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
     *store = gtk_list_store_newv(columnCount + 1, types);
     gtk_tree_view_set_model(GTK_TREE_VIEW(tree), GTK_TREE_MODEL(*store));
     g_object_unref(*store);
-    /* Subtle horizontal row dividers on every dashboard table. */
     gtk_tree_view_set_grid_lines(GTK_TREE_VIEW(tree),
                                  GTK_TREE_VIEW_GRID_LINES_HORIZONTAL);
     gtk_style_context_add_class(gtk_widget_get_style_context(tree), "view");
@@ -296,22 +282,22 @@ GtkWidget *make_tree_view_markup(const char *frameTitle,
         gtk_tree_view_column_set_sizing(column,
                                         GTK_TREE_VIEW_COLUMN_AUTOSIZE);
         gtk_tree_view_column_set_expand(column, TRUE);
-        if (strcmp(titles[i], "ID") == 0)
+        if (std::strcmp(titles[i], "ID") == 0)
             gtk_tree_view_column_set_visible(column, FALSE);
     }
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroller),
                                    GTK_POLICY_AUTOMATIC,
                                    GTK_POLICY_AUTOMATIC);
-    gtk_container_add(GTK_CONTAINER(scroller), tree);
-    gtk_container_add(GTK_CONTAINER(frame), scroller);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroller), tree);
+    gtk_frame_set_child(GTK_FRAME(frame), scroller);
     gtk_widget_set_size_request(scroller, -1, 90);
     return frame;
 }
 
 
 GtkWidget *make_tree_view(const char *frameTitle,
-                                 GtkListStore **store,
-                                 const char **titles, int columnCount)
+                          GtkListStore **store,
+                          const char **titles, int columnCount)
 {
     return make_tree_view_markup(frameTitle, store, titles, columnCount, -1);
 }
@@ -319,38 +305,31 @@ GtkWidget *make_tree_view(const char *frameTitle,
 
 GtkListStore *tree_store(AppContext *state, GtkWidget *treeWidget)
 {
-    GtkWidget *tree;
     (void)state;
-    tree = gtk_bin_get_child(GTK_BIN(
-        gtk_bin_get_child(GTK_BIN(treeWidget))));
+    GtkWidget *scroller = gtk_frame_get_child(GTK_FRAME(treeWidget));
+    GtkWidget *tree = gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(scroller));
     return GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW(tree)));
 }
 
 
 int tree_selected_first_id(AppContext *state, GtkWidget *treeWidget)
 {
-    GtkWidget *frameChild;
-    GtkWidget *scroller;
-    GtkWidget *tree;
-    GtkTreeSelection *selection;
-    GtkTreeModel *model;
+    (void)state;
+    GtkWidget *scroller = gtk_frame_get_child(GTK_FRAME(treeWidget));
+    GtkWidget *tree = gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(scroller));
+    GtkTreeSelection *selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
+    GtkTreeModel *model = gtk_tree_view_get_model(GTK_TREE_VIEW(tree));
     GtkTreeIter iter;
     gchar *text = NULL;
     int id = 0;
 
-    frameChild = gtk_bin_get_child(GTK_BIN(treeWidget));
-    scroller = frameChild;
-    tree = gtk_bin_get_child(GTK_BIN(scroller));
-    selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
-    model = gtk_tree_view_get_model(GTK_TREE_VIEW(tree));
     if (gtk_tree_selection_get_selected(selection, &model, &iter)) {
         gtk_tree_model_get(model, &iter, 0, &text, -1);
         if (text != NULL) {
-            id = atoi(text);
+            id = std::atoi(text);
             g_free(text);
         }
     }
-    (void)state;
     return id;
 }
 
@@ -359,25 +338,19 @@ int tree_selected_first_id(AppContext *state, GtkWidget *treeWidget)
 
 void tree_select_id(GtkWidget *treeWidget, int id)
 {
-    GtkWidget *frameChild;
-    GtkWidget *scroller;
-    GtkWidget *tree;
-    GtkListStore *store;
-    GtkTreeSelection *selection;
+    GtkWidget *scroller = gtk_frame_get_child(GTK_FRAME(treeWidget));
+    GtkWidget *tree = gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(scroller));
+    GtkListStore *store = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW(tree)));
+    GtkTreeSelection *selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
     GtkTreeIter iter;
     gboolean valid;
     gchar *text = NULL;
 
-    frameChild = gtk_bin_get_child(GTK_BIN(treeWidget));
-    scroller = frameChild;
-    tree = gtk_bin_get_child(GTK_BIN(scroller));
-    store = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW(tree)));
-    selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
     valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(store), &iter);
     while (valid) {
         text = NULL;
         gtk_tree_model_get(GTK_TREE_MODEL(store), &iter, 0, &text, -1);
-        if (text != NULL && atoi(text) == id) {
+        if (text != NULL && std::atoi(text) == id) {
             gtk_tree_selection_select_iter(selection, &iter);
             g_free(text);
             return;
@@ -401,20 +374,20 @@ int sanitize_storage_text(char *dst, size_t size, const char *src)
     if (src == NULL)
         return 0;
     len = std::char_traits<char>::length(src);
-    while (start < len && isspace((unsigned char)src[start]))
+    while (start < len && std::isspace(static_cast<unsigned char>(src[start])))
         ++start;
     end = len;
-    while (end > start && isspace((unsigned char)src[end - 1]))
+    while (end > start && std::isspace(static_cast<unsigned char>(src[end - 1])))
         --end;
     if (start >= end)
         return 0;
     for (; start < end && out + 1 < size; ++start) {
-        unsigned char ch = (unsigned char)src[start];
-        if (isspace(ch) || ch == '|') {
+        unsigned char ch = static_cast<unsigned char>(src[start]);
+        if (std::isspace(ch) || ch == '|') {
             if (out == 0 || dst[out - 1] != '_')
                 dst[out++] = '_';
         } else {
-            dst[out++] = (char)ch;
+            dst[out++] = static_cast<char>(ch);
         }
     }
     dst[out] = '\0';
@@ -424,13 +397,12 @@ int sanitize_storage_text(char *dst, size_t size, const char *src)
 
 void clear_entry_to_placeholder(GtkWidget *entry)
 {
-    /* Native placeholders render automatically once the text is empty. */
-    gtk_entry_set_text(GTK_ENTRY(entry), "");
+    gtk_editable_set_text(GTK_EDITABLE(entry), "");
 }
 
 
 void style_action_button(GtkWidget *button, const char *bgHex,
-                                const char *prelightHex, const char *fgHex)
+                         const char *prelightHex, const char *fgHex)
 {
     style_button_colors(button, bgHex, prelightHex, fgHex);
 }
@@ -439,20 +411,19 @@ void style_action_button(GtkWidget *button, const char *bgHex,
 GtkWidget *make_white_card(int width, GtkWidget *child)
 {
     GtkWidget *frame = gtk_frame_new(NULL);
-    GtkWidget *event = gtk_event_box_new();
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-    gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
     if (width > 0)
         gtk_widget_set_size_request(frame, width, -1);
-    gtk_widget_set_name(event, "parky-card");
-    gtk_container_add(GTK_CONTAINER(event), child);
-    gtk_container_add(GTK_CONTAINER(frame), event);
+    gtk_widget_set_name(box, "parky-card");
+    gtk_box_append(GTK_BOX(box), child);
+    gtk_frame_set_child(GTK_FRAME(frame), box);
     return frame;
 }
 
 
 GtkWidget *make_spot_counter_tile(const char *caption,
-                                         GtkWidget **valueLabel)
+                                  GtkWidget **valueLabel)
 {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     GtkWidget *val = gtk_label_new(NULL);
@@ -463,12 +434,12 @@ GtkWidget *make_spot_counter_tile(const char *caption,
     gtk_label_set_yalign(GTK_LABEL(val), 0.5);
     gtk_label_set_xalign(GTK_LABEL(cap), 0.5);
     gtk_label_set_yalign(GTK_LABEL(cap), 0.5);
-    snprintf(capMarkup, sizeof(capMarkup),
-             "<span foreground='#475569' size='small' weight='bold'>%s</span>",
-             caption);
+    std::snprintf(capMarkup, sizeof(capMarkup),
+                  "<span foreground='#475569' size='small' weight='bold'>%s</span>",
+                  caption);
     gtk_label_set_markup(GTK_LABEL(cap), capMarkup);
-    gtk_box_pack_start(GTK_BOX(box), val, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), cap, FALSE, FALSE, 0);
+    gtk_box_append(GTK_BOX(box), val);
+    gtk_box_append(GTK_BOX(box), cap);
     *valueLabel = val;
     return box;
 }
@@ -477,82 +448,73 @@ GtkWidget *make_spot_counter_tile(const char *caption,
 GtkWidget *make_admin_panel_card(GtkWidget *child, int width)
 {
     GtkWidget *frame = gtk_frame_new(NULL);
-    GtkWidget *event = gtk_event_box_new();
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-    gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_IN);
     gtk_widget_set_size_request(frame, width, -1);
-    gtk_widget_set_name(event, "parky-card");
-    gtk_container_add(GTK_CONTAINER(event), child);
-    gtk_container_add(GTK_CONTAINER(frame), event);
+    gtk_widget_set_name(box, "parky-card");
+    gtk_box_append(GTK_BOX(box), child);
+    gtk_frame_set_child(GTK_FRAME(frame), box);
     return frame;
 }
 
 
-GtkWidget *admin_panel_entry_row(const char *iconStock,
-                                        const char *placeholder,
-                                        GtkWidget **entry)
+GtkWidget *admin_panel_entry_row(const char *iconName,
+                                 const char *placeholder,
+                                 GtkWidget **entry)
 {
     GtkWidget *box  = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *icon = gtk_image_new_from_icon_name(iconStock, GTK_ICON_SIZE_BUTTON);
+    GtkWidget *icon = gtk_image_new_from_icon_name(iconName);
     GtkWidget *text = gtk_entry_new();
 
     gtk_widget_set_size_request(icon, 20, 20);
     gtk_widget_set_size_request(text, -1, 34);
     gtk_entry_set_alignment(GTK_ENTRY(text), 0.0);
     gtk_entry_set_placeholder_text(GTK_ENTRY(text), placeholder);
-    gtk_box_pack_start(GTK_BOX(box), icon, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), text, TRUE, TRUE, 0);
+    gtk_widget_set_hexpand(text, TRUE);
+    gtk_box_append(GTK_BOX(box), icon);
+    gtk_box_append(GTK_BOX(box), text);
     *entry = text;
     return box;
 }
 
 
 GtkWidget *make_admin_action_button(const char *labelText,
-                                            const char *stock,
-                                            const char *bgHex,
-                                            const char *prelightHex,
-                                            const char *fgHex)
+                                    const char *iconName,
+                                    const char *bgHex,
+                                    const char *prelightHex,
+                                    const char *fgHex)
 {
     GtkWidget *button  = gtk_button_new();
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    GtkWidget *icon    = gtk_image_new_from_icon_name(stock, GTK_ICON_SIZE_BUTTON);
+    GtkWidget *icon    = gtk_image_new_from_icon_name(iconName);
     GtkWidget *label   = gtk_label_new(NULL);
     gchar *escaped     = g_markup_escape_text(labelText, -1);
     char markup[160];
 
-    snprintf(markup, sizeof(markup),
-             "<span weight='bold'>%s</span>", escaped);
+    std::snprintf(markup, sizeof(markup),
+                  "<span weight='bold'>%s</span>", escaped);
     g_free(escaped);
     gtk_label_set_markup(GTK_LABEL(label), markup);
-    gtk_box_pack_start(GTK_BOX(content), icon,  FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(content), label, FALSE, FALSE, 0);
+    gtk_box_append(GTK_BOX(content), icon);
+    gtk_box_append(GTK_BOX(content), label);
     gtk_widget_set_halign(content, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(content, GTK_ALIGN_CENTER);
-    gtk_container_add(GTK_CONTAINER(button), content);
+    gtk_button_set_child(GTK_BUTTON(button), content);
     gtk_widget_set_size_request(button, -1, 36);
     style_action_button(button, bgHex, prelightHex, fgHex);
     return button;
 }
 
 
-GtkWidget *make_icon_action_button(const char *stock,
-                                          const char *tooltip,
-                                          const char *bgHex,
-                                          const char *prelightHex,
-                                          const char *fgHex)
+GtkWidget *make_icon_action_button(const char *iconName,
+                                   const char *tooltip,
+                                   const char *bgHex,
+                                   const char *prelightHex,
+                                   const char *fgHex)
 {
-    GtkWidget *button = gtk_button_new();
-    GtkWidget *icon   = gtk_image_new_from_icon_name(stock, GTK_ICON_SIZE_BUTTON);
-    gtk_container_add(GTK_CONTAINER(button), icon);
+    GtkWidget *button = gtk_button_new_from_icon_name(iconName);
     gtk_widget_set_size_request(button, 36, 36);
     gtk_widget_set_tooltip_text(button, tooltip);
     style_action_button(button, bgHex, prelightHex, fgHex);
     return button;
 }
-
-/* ---------------------------------------------------------------------
-   Admin analytics: native Cairo bar chart + CSV report export
-   --------------------------------------------------------------------- */
-
-/* "draw" handler for the Overview chart: one grouped bar pair per
-   parking comparing Occupancy % (emerald) and Revenue in TND (navy). */

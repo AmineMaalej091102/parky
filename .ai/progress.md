@@ -1,5 +1,4 @@
-- **Active Release:** v5.0.0 — Lot V5.1 complete: root `CMakeLists.txt` (CMake 3.16+, C++17) builds `parky` (GTK4), `test_suite`, and `benchmark`; `-DENABLE_COVERAGE=ON` adds `--coverage -O0 -g` plus a gcovr target.
-- **Container:** `ubuntu:22.04` installs cmake, libgtk-4-dev, adwaita-icon-theme, librsvg2-common, cppcheck, gcovr, and python3; the non-root `parky` user is preserved; Docker image build verified with GTK 4.6.9.
-- **Makefile:** Thin CMake wrapper preserving `all`, `run`, `test`, `bench`, `coverage`, and `clean`; headless targets build with zero GTK via `-DPARKY_BUILD_GUI=OFF`.
-- **Verified:** 258/258 tests pass on the host and in Docker, benchmark runs, and `make coverage` writes the Sonar `coverage.xml` for core files; GTK 4 API migration of the UI sources remains for the next lot.
-- **Scope:** touched only CMakeLists.txt, Makefile, Dockerfile, .ai/context.md, and .ai/progress.md.
+- **Active Release:** v5.0.0 — Lot V5.2 migrates entry shell, theme, and auth to GTK 4: `GtkApplication` lifecycle, GTK 4 CSS provider/display registration, and GTK 4 widget/container APIs.
+- **Migrated:** `src/main.cpp`, `src/ui.cpp`, `src/ui_theme.cpp`, `src/ui_auth.cpp`, plus `include/ui.hpp` and `include/ui_internal.hpp` for GTK 4 signatures and non-blocking dialogs.
+- **Stubs:** `src/ui_admin.cpp`, `src/ui_agent.cpp`, and `src/ui_citoyen.cpp` are temporary GTK 4 placeholders so the full `parky` target builds cleanly before Lot V5.3.
+- **Verified:** Docker GTK 4.6.9 build compiles `parky`, `test_suite`, and `benchmark`; headless suite passes 258/258 checks.

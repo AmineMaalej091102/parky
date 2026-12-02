@@ -22,3 +22,6 @@ data/*.dat
 
 # Generated files
 compile_commands.json
+
+# Generated build files
+build/*

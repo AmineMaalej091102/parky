@@ -141,7 +141,7 @@ struct AppContext {
     GtkWidget *profileImage = nullptr;
 };
 
-// Public entry point: runs the GTK main loop until the window is destroyed.
-int ui_run(AppContext &state, int argc, char **argv);
+// Public entry point: builds the main window for the active GtkApplication.
+void ui_on_activate(GtkApplication *app, AppContext *state);
 
 #endif // UI_HPP

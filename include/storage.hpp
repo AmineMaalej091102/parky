@@ -23,6 +23,7 @@ public:
     int save();
     void seed();
     bool generateDemoData();
+    void cleanup();
 
     std::vector<UserPOD>& getUsersPOD() { return users; }
     const std::vector<UserPOD>& getUsersPOD() const { return users; }

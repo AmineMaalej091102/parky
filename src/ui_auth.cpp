@@ -1,11 +1,11 @@
-/* ui_auth.c - PARKY sign-in and sign-up views with the live password
- * strength meter. */
+/* ui_auth.cpp - PARKY sign-in and sign-up views with the live password
+ * strength meter (GTK 4). */
 #include "ui_internal.hpp"
 
-#include <ctype.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <sys/stat.h>
 
 static int password_strength(const char *pw);
@@ -13,7 +13,7 @@ static int password_strength(const char *pw);
 static int contains_auth_delimiter(const char *text)
 {
     for (; *text != '\0'; ++text) {
-        if (isspace((unsigned char)*text) || *text == '|' ||
+        if (std::isspace(static_cast<unsigned char>(*text)) || *text == '|' ||
             *text == '\n' || *text == '\r' || *text == '\t') {
             return 1;
         }
@@ -32,7 +32,7 @@ int valid_auth_field(const char *text)
         return 0;
     }
     for (cursor = text; *cursor != '\0'; ++cursor) {
-        if (!isspace((unsigned char)*cursor)) {
+        if (!std::isspace(static_cast<unsigned char>(*cursor))) {
             ++hasContent;
         }
         ++length;
@@ -45,37 +45,35 @@ int valid_auth_field(const char *text)
 int valid_email(const char *email)
 {
     return valid_auth_field(email) &&
-           strchr(email, '@') != NULL &&
-           strchr(email, '.') != NULL;
+           std::strchr(email, '@') != NULL &&
+           std::strchr(email, '.') != NULL;
 }
 
 
-static GtkWidget *account_entry_row(const char *iconStock,
+static GtkWidget *account_entry_row(const char *iconName,
                                     GtkWidget **entry)
 {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *icon = gtk_image_new_from_icon_name(
-        iconStock, GTK_ICON_SIZE_BUTTON);
+    GtkWidget *icon = gtk_image_new_from_icon_name(iconName);
     GtkWidget *text = gtk_entry_new();
     gtk_widget_set_size_request(icon, 20, 20);
     gtk_widget_set_size_request(text, 300, 38);
     gtk_entry_set_alignment(GTK_ENTRY(text), 0.5);
     gtk_entry_set_visibility(GTK_ENTRY(text), TRUE);
-    /* Center the icon + input pair on the card for symmetric alignment. */
     gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(box), icon, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), text, FALSE, FALSE, 0);
+    gtk_box_append(GTK_BOX(box), icon);
+    gtk_box_append(GTK_BOX(box), text);
     *entry = text;
     return box;
 }
 
 
-static GtkWidget *make_auth_row(const char *iconStock,
+static GtkWidget *make_auth_row(const char *iconName,
                                 const char *placeholder,
                                 GtkWidget **entry,
                                 GtkSizeGroup *sizeGroup)
 {
-    GtkWidget *row = account_entry_row(iconStock, entry);
+    GtkWidget *row = account_entry_row(iconName, entry);
     GtkWidget *text = *entry;
     gtk_widget_set_size_request(text, 300, 38);
     if (sizeGroup != NULL)
@@ -88,19 +86,29 @@ static GtkWidget *make_auth_row(const char *iconStock,
 static GtkWidget *rounded_card(int width)
 {
     GtkWidget *card = gtk_frame_new(NULL);
-    /* Rounded white surface is drawn by the #auth-card CSS rule. */
+    GtkWidget *inner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
     gtk_widget_set_name(card, "auth-card");
     gtk_widget_set_size_request(card, width, -1);
-    gtk_container_set_border_width(GTK_CONTAINER(card), 28);
+    gtk_widget_set_margin_top(inner, 28);
+    gtk_widget_set_margin_bottom(inner, 28);
+    gtk_widget_set_margin_start(inner, 28);
+    gtk_widget_set_margin_end(inner, 28);
+    gtk_frame_set_child(GTK_FRAME(card), inner);
     return card;
+}
+
+static GtkWidget *rounded_card_inner(GtkWidget *card)
+{
+    return gtk_frame_get_child(GTK_FRAME(card));
 }
 
 
 static GtkWidget *compact_auth_button(const char *label,
-                                      const char *stock,
+                                      const char *iconName,
                                       const char *accentHex)
 {
-    GtkWidget *button = make_stock_button(label, stock);
+    GtkWidget *button = make_stock_button(label, iconName);
     style_button_colors(button, accentHex, accentHex, "#FFFFFF");
     gtk_widget_set_size_request(button, 180, 38);
     return button;
@@ -118,22 +126,26 @@ static GtkWidget *make_auth_hero(void)
         "Real-time spot availability and on-demand car services.");
     if (logo == NULL)
         logo = make_parky_logo();
-    logo = gdk_pixbuf_scale_simple(logo, 64, 64,
-                                   GDK_INTERP_BILINEAR);
+    {
+        GdkPixbuf *scaled = gdk_pixbuf_scale_simple(logo, 64, 64,
+                                                    GDK_INTERP_BILINEAR);
+        g_object_unref(logo);
+        logo = scaled;
+    }
     logoImage = gtk_image_new_from_pixbuf(logo);
     gtk_label_set_xalign(GTK_LABEL(line1), 0.5);
     gtk_label_set_yalign(GTK_LABEL(line1), 0.5);
     gtk_label_set_xalign(GTK_LABEL(line2), 0.5);
     gtk_label_set_yalign(GTK_LABEL(line2), 0.5);
-    gtk_label_set_line_wrap(GTK_LABEL(line1), TRUE);
-    gtk_label_set_line_wrap(GTK_LABEL(line2), TRUE);
+    gtk_label_set_wrap(GTK_LABEL(line1), TRUE);
+    gtk_label_set_wrap(GTK_LABEL(line2), TRUE);
     gtk_label_set_justify(GTK_LABEL(line1), GTK_JUSTIFY_CENTER);
     gtk_label_set_justify(GTK_LABEL(line2), GTK_JUSTIFY_CENTER);
     gtk_widget_set_size_request(line1, 480, -1);
     gtk_widget_set_size_request(line2, 480, -1);
-    gtk_box_pack_start(GTK_BOX(hero), logoImage, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hero), line1, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hero), line2, FALSE, FALSE, 0);
+    gtk_box_append(GTK_BOX(hero), logoImage);
+    gtk_box_append(GTK_BOX(hero), line1);
+    gtk_box_append(GTK_BOX(hero), line2);
     gtk_widget_set_halign(hero, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(hero, GTK_ALIGN_CENTER);
     g_object_unref(logo);
@@ -175,106 +187,104 @@ static void load_profile_image(AppContext *state)
 }
 
 
-static void choose_profile_photo_clicked(GtkWidget *widget,
-                                         gpointer user_data)
-    __attribute__((unused));
-
-static void choose_profile_photo_clicked(GtkWidget *widget,
-                                         gpointer user_data)
+static void choose_profile_photo_response(GtkNativeDialog *native,
+                                          int response,
+                                          gpointer user_data)
 {
-    AppContext *state = (AppContext *)user_data;
-    GtkWidget *dialog;
-    GtkFileFilter *filter;
-    gchar *selected;
-    FILE *source;
-    FILE *destination;
-    char target[128];
-    char buffer[4096];
-    size_t count;
-    int i;
-    (void)widget;
+    AppContext *state = static_cast<AppContext *>(user_data);
+    if (response == GTK_RESPONSE_ACCEPT) {
+        GFile *file = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(native));
+        char *selected = g_file_get_path(file);
+        g_object_unref(file);
+        if (selected != NULL) {
+            FILE *source;
+            FILE *destination;
+            char target[128];
+            char buffer[4096];
+            size_t count;
+            int i;
 
-    dialog = gtk_file_chooser_dialog_new(
+            mkdir("data/avatars", S_IRWXU);
+            std::snprintf(target, sizeof(target),
+                          "data/avatars/user-%d.jpg", state->activeUserId);
+            source = std::fopen(selected, "rb");
+            destination = source != NULL ? std::fopen(target, "wb") : NULL;
+            if (source != NULL && destination != NULL) {
+                while ((count = std::fread(buffer, 1, sizeof(buffer), source)) > 0)
+                    std::fwrite(buffer, 1, count, destination);
+                std::fclose(source);
+                std::fclose(destination);
+                auto &users = state->repo.getUsersPOD();
+                for (i = 0; i < static_cast<int>(users.size()); ++i) {
+                    if (users[i].id == state->activeUserId) {
+                        std::snprintf(users[i].avatarPath,
+                                      sizeof(users[i].avatarPath),
+                                      "%s", target);
+                        break;
+                    }
+                }
+                if (state->repo.save())
+                    show_message(state, GTK_MESSAGE_INFO,
+                                 "Profile photo saved",
+                                 "The profile photo is saved and will remain across sessions.");
+                load_profile_image(state);
+            } else {
+                show_message(state, GTK_MESSAGE_ERROR,
+                             "Profile photo error",
+                             "PARKY could not copy the selected image.");
+                if (source != NULL) std::fclose(source);
+            }
+            g_free(selected);
+        }
+    }
+    g_object_unref(native);
+}
+
+[[maybe_unused]] static void choose_profile_photo_clicked(GtkButton *widget, gpointer user_data)
+{
+    (void)widget;
+    AppContext *state = static_cast<AppContext *>(user_data);
+    GtkFileChooserNative *native = gtk_file_chooser_native_new(
         "Choose Profile Photo",
-        NULL,
+        GTK_WINDOW(ui_main_window),
         GTK_FILE_CHOOSER_ACTION_OPEN,
-        "Cancel", GTK_RESPONSE_CANCEL,
-        "Open", GTK_RESPONSE_ACCEPT,
-        NULL);
-    gtk_window_set_transient_for(GTK_WINDOW(dialog),
-                                 GTK_WINDOW(ui_main_window));
-    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
-    gtk_window_set_position(GTK_WINDOW(dialog),
-                            GTK_WIN_POS_CENTER_ON_PARENT);
-    filter = gtk_file_filter_new();
+        "Open",
+        "Cancel");
+    GtkFileFilter *filter = gtk_file_filter_new();
     gtk_file_filter_set_name(filter, "PNG and JPEG images");
     gtk_file_filter_add_pattern(filter, "*.png");
     gtk_file_filter_add_pattern(filter, "*.jpg");
     gtk_file_filter_add_pattern(filter, "*.jpeg");
-    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
-
-    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-        selected = gtk_file_chooser_get_filename(
-            GTK_FILE_CHOOSER(dialog));
-        mkdir("data/avatars", S_IRWXU);
-        snprintf(target, sizeof(target),
-                 "data/avatars/user-%d.jpg", state->activeUserId);
-        source = fopen(selected, "rb");
-        destination = source != NULL ? fopen(target, "wb") : NULL;
-        if (source != NULL && destination != NULL) {
-            while ((count = fread(buffer, 1, sizeof(buffer), source)) > 0)
-                fwrite(buffer, 1, count, destination);
-            fclose(source);
-            fclose(destination);
-            auto &users = state->repo.getUsersPOD();
-            for (i = 0; i < static_cast<int>(users.size()); ++i) {
-                if (users[i].id == state->activeUserId) {
-                    snprintf(users[i].avatarPath,
-                             sizeof(users[i].avatarPath),
-                             "%s", target);
-                    break;
-                }
-            }
-            if (state->repo.save())
-                show_message(state, GTK_MESSAGE_INFO,
-                             "Profile photo saved",
-                             "The profile photo is saved and will remain across sessions.");
-            load_profile_image(state);
-        } else {
-            show_message(state, GTK_MESSAGE_ERROR,
-                         "Profile photo error",
-                         "PARKY could not copy the selected image.");
-            if (source != NULL) fclose(source);
-        }
-        g_free(selected);
-    }
-    gtk_widget_destroy(dialog);
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(native), filter);
+    g_signal_connect(native, "response",
+                     G_CALLBACK(choose_profile_photo_response), state);
+    gtk_native_dialog_show(GTK_NATIVE_DIALOG(native));
 }
 
 
-static void open_signup_clicked(GtkWidget *widget, gpointer user_data)
+static void open_signup_clicked(GtkButton *widget, gpointer user_data)
 {
     (void)widget;
-    set_page((AppContext *)user_data, 4);
+    set_page(static_cast<AppContext *>(user_data), 4);
 }
 
 
-static void back_to_login_clicked(GtkWidget *widget, gpointer user_data)
+static void back_to_login_clicked(GtkButton *widget, gpointer user_data)
 {
     (void)widget;
-    set_page((AppContext *)user_data, 0);
+    set_page(static_cast<AppContext *>(user_data), 0);
 }
 
 
-static void create_account_clicked(GtkWidget *widget, gpointer user_data)
+static void create_account_clicked(GtkButton *widget, gpointer user_data)
 {
-    AppContext *state = (AppContext *)user_data;
+    AppContext *state = static_cast<AppContext *>(user_data);
     const char *username =
-        gtk_entry_get_text(GTK_ENTRY(state->signupUsername));
+        gtk_editable_get_text(GTK_EDITABLE(state->signupUsername));
     const char *email =
-        gtk_entry_get_text(GTK_ENTRY(state->signupEmail));
+        gtk_editable_get_text(GTK_EDITABLE(state->signupEmail));
     const char *password =
-        gtk_entry_get_text(GTK_ENTRY(state->signupPassword));
+        gtk_editable_get_text(GTK_EDITABLE(state->signupPassword));
     User user;
     int i;
     (void)widget;
@@ -294,16 +304,16 @@ static void create_account_clicked(GtkWidget *widget, gpointer user_data)
         show_dialog(NULL, GTK_MESSAGE_ERROR, "Weak password",
                     "Your password is too weak.\n\n"
                     "Requirements:\n"
-                    "  \342\200\242 At least 8 characters\n"
-                    "  \342\200\242 At least one uppercase letter (A-Z)\n"
-                    "  \342\200\242 At least one lowercase letter (a-z)\n"
-                    "  \342\200\242 At least one digit (0-9)");
+                    "  - At least 8 characters\n"
+                    "  - At least one uppercase letter (A-Z)\n"
+                    "  - At least one lowercase letter (a-z)\n"
+                    "  - At least one digit (0-9)");
         return;
     }
     const auto &users = state->repo.getUsersPOD();
     for (i = 0; i < static_cast<int>(users.size()); ++i) {
-        if (strcmp(users[i].name, username) == 0 ||
-            strcmp(users[i].email, email) == 0) {
+        if (std::strcmp(users[i].name, username) == 0 ||
+            std::strcmp(users[i].email, email) == 0) {
             show_message(state, GTK_MESSAGE_ERROR, "Duplicate account",
                          "This username or email is already registered.");
             return;
@@ -311,9 +321,9 @@ static void create_account_clicked(GtkWidget *widget, gpointer user_data)
     }
     user = User{};
     user.id = static_cast<int>(state->repo.getUsersPOD().size()) + 1;
-    snprintf(user.name, sizeof(user.name), "%s", username);
-    snprintf(user.email, sizeof(user.email), "%s", email);
-    snprintf(user.password, sizeof(user.password), "%s", password);
+    std::snprintf(user.name, sizeof(user.name), "%s", username);
+    std::snprintf(user.email, sizeof(user.email), "%s", email);
+    std::snprintf(user.password, sizeof(user.password), "%s", password);
     user.role = USER_CITIZEN;
     if (state->citizen.registerUser(parky::User::fromPOD(user))) {
         show_message(state, GTK_MESSAGE_INFO, "Account created",
@@ -326,11 +336,11 @@ static void create_account_clicked(GtkWidget *widget, gpointer user_data)
 }
 
 
-static void login_clicked(GtkWidget *widget, gpointer user_data)
+static void login_clicked(GtkButton *widget, gpointer user_data)
 {
-    AppContext *state = (AppContext *)user_data;
-    const char *email = gtk_entry_get_text(GTK_ENTRY(state->loginEmail));
-    const char *password = gtk_entry_get_text(GTK_ENTRY(state->loginPassword));
+    AppContext *state = static_cast<AppContext *>(user_data);
+    const char *email = gtk_editable_get_text(GTK_EDITABLE(state->loginEmail));
+    const char *password = gtk_editable_get_text(GTK_EDITABLE(state->loginPassword));
     int i;
     int emailFound = 0;
     (void)widget;
@@ -346,9 +356,9 @@ static void login_clicked(GtkWidget *widget, gpointer user_data)
     const auto &users = state->repo.getUsersPOD();
     for (i = 0; i < static_cast<int>(users.size()); ++i) {
         const User *user = &users[i];
-        if (strcmp(user->email, email) == 0) {
+        if (std::strcmp(user->email, email) == 0) {
             emailFound = 1;
-            if (strcmp(user->password, password) != 0)
+            if (std::strcmp(user->password, password) != 0)
                 continue;
             state->activeUserId = user->id;
             refresh_dashboard_identity(state);
@@ -369,7 +379,7 @@ static void login_clicked(GtkWidget *widget, gpointer user_data)
             return;
         }
     }
-    gtk_entry_set_text(GTK_ENTRY(state->loginPassword), "");
+    gtk_editable_set_text(GTK_EDITABLE(state->loginPassword), "");
     if (!emailFound) {
         show_message(state, GTK_MESSAGE_ERROR, "Unknown account",
                      "No PARKY account uses this email. Check the address or register as a citizen.");
@@ -390,11 +400,11 @@ static int password_strength(const char *pw)
         return 0;
     for (p = pw; *p != '\0'; ++p) {
         ++len;
-        if (isupper((unsigned char)*p)) hasUpper = 1;
-        if (islower((unsigned char)*p)) hasLower = 1;
-        if (isdigit((unsigned char)*p)) hasDigit = 1;
-        if (!isalnum((unsigned char)*p) &&
-            !isspace((unsigned char)*p) &&
+        if (std::isupper(static_cast<unsigned char>(*p))) hasUpper = 1;
+        if (std::islower(static_cast<unsigned char>(*p))) hasLower = 1;
+        if (std::isdigit(static_cast<unsigned char>(*p))) hasDigit = 1;
+        if (!std::isalnum(static_cast<unsigned char>(*p)) &&
+            !std::isspace(static_cast<unsigned char>(*p)) &&
             *p != '|')
             hasSpecial = 1;
     }
@@ -406,10 +416,10 @@ static int password_strength(const char *pw)
 }
 
 
-static void signup_password_changed(GtkWidget *widget, gpointer user_data)
+static void signup_password_changed(GtkEditable *editable, gpointer user_data)
 {
-    AppContext *state = (AppContext *)user_data;
-    const char *pw  = gtk_entry_get_text(GTK_ENTRY(widget));
+    AppContext *state = static_cast<AppContext *>(user_data);
+    const char *pw  = gtk_editable_get_text(editable);
     int strength    = password_strength(pw);
     GtkStyleContext *barContext;
     gdouble  fraction;
@@ -421,25 +431,23 @@ static void signup_password_changed(GtkWidget *widget, gpointer user_data)
         return;
 
     switch (strength) {
-    case 2: /* Strong */
+    case 2:
         cls      = "strong";
         fraction = 1.0;
         markup   = "<span foreground='#10B981' size='small' weight='bold'>"
                    "Strong password</span>";
         break;
-    case 1: /* Medium */
+    case 1:
         cls      = "medium";
         fraction = 0.68;
         markup   = "<span foreground='#F59E0B' size='small' weight='bold'>"
-                   "Medium \342\200\224 add a special symbol for extra strength"
-                   "</span>";
+                   "Medium - add a special symbol for extra strength</span>";
         break;
-    default: /* Weak */
+    default:
         cls      = "weak";
         fraction = (pw[0] == '\0') ? 0.0 : 0.30;
         markup   = "<span foreground='#EF4444' size='small' weight='bold'>"
-                   "Weak \342\200\224 min 8 chars, upper, lower &amp; digit"
-                   "</span>";
+                   "Weak - min 8 chars, upper, lower and digit</span>";
         break;
     }
 
@@ -458,47 +466,42 @@ GtkWidget *signup_view(AppContext *state)
 {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *card = rounded_card(520);
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     GtkWidget *title = gtk_label_new(NULL);
     GtkWidget *createButton = compact_auth_button(
         "Create Account", "emblem-ok-symbolic", "#287A4D");
-    GtkWidget *backLink = gtk_link_button_new_with_label(
-        "", "Already have an account? Sign In");
+    GtkWidget *backLink = gtk_button_new_with_label(
+        "Already have an account? Sign In");
     GtkSizeGroup *authFields = gtk_size_group_new(
         GTK_SIZE_GROUP_HORIZONTAL);
 
-    gtk_container_set_border_width(GTK_CONTAINER(box), 32);
-    gtk_box_set_spacing(GTK_BOX(box), 14);
     gtk_widget_set_size_request(card, 520, -1);
     gtk_widget_set_size_request(createButton, 180, 40);
+    gtk_widget_add_css_class(backLink, "flat");
     gtk_label_set_markup(GTK_LABEL(title),
         "<span size='x-large' weight='bold'>Create your PARKY account</span>");
-    gtk_box_pack_start(GTK_BOX(box), make_auth_hero(),
-                       FALSE, FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(box), title, FALSE, FALSE, 8);
-    gtk_box_pack_start(GTK_BOX(box),
-                       make_auth_row("avatar-default-symbolic",
-                                     "Username",
-                                     &state->signupUsername,
-                                     authFields),
-                       FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box),
-                       make_auth_row("mail-unread-symbolic",
-                                     "Email",
-                                     &state->signupEmail,
-                                     authFields),
-                       FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box),
-                       make_auth_row("dialog-password-symbolic",
-                                     "Password",
-                                     &state->signupPassword,
-                                     authFields),
-                       FALSE, FALSE, 0);
+    gtk_box_append(GTK_BOX(box), make_auth_hero());
+    gtk_box_append(GTK_BOX(box), title);
+    gtk_box_append(GTK_BOX(box),
+                   make_auth_row("avatar-default-symbolic",
+                                 "Username",
+                                 &state->signupUsername,
+                                 authFields));
+    gtk_box_append(GTK_BOX(box),
+                   make_auth_row("mail-unread-symbolic",
+                                 "Email",
+                                 &state->signupEmail,
+                                 authFields));
+    gtk_box_append(GTK_BOX(box),
+                   make_auth_row("dialog-password-symbolic",
+                                 "Password",
+                                 &state->signupPassword,
+                                 authFields));
     gtk_widget_set_size_request(state->signupUsername, 300, 38);
     gtk_widget_set_size_request(state->signupEmail, 300, 38);
     gtk_widget_set_size_request(state->signupPassword, 300, 38);
     gtk_entry_set_visibility(GTK_ENTRY(state->signupPassword), FALSE);
-    /* ---- Strength meter (bar + label) ---- */
+    /* Strength meter (bar + label). */
     {
         GtkWidget *meterBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
         GtkWidget *bar      = gtk_progress_bar_new();
@@ -514,26 +517,26 @@ GtkWidget *signup_view(AppContext *state)
             "<span foreground='#8A94A6' size='small'>"
             "Enter a password to see its strength</span>");
         gtk_label_set_xalign(GTK_LABEL(lbl), 0.0);
-        gtk_label_set_yalign(GTK_LABEL(lbl), 0.5);
 
-        gtk_box_pack_start(GTK_BOX(meterBox), bar, FALSE, FALSE, 0);
-        gtk_box_pack_start(GTK_BOX(meterBox), lbl, FALSE, FALSE, 0);
+        gtk_box_append(GTK_BOX(meterBox), bar);
+        gtk_box_append(GTK_BOX(meterBox), lbl);
         gtk_widget_set_halign(meterBox, GTK_ALIGN_CENTER);
-        gtk_box_pack_start(GTK_BOX(box), meterBox, FALSE, FALSE, 0);
+        gtk_box_append(GTK_BOX(box), meterBox);
 
         state->signupStrengthBar   = bar;
         state->signupStrengthLabel = lbl;
     }
-    {
-        gtk_widget_set_halign(createButton, GTK_ALIGN_CENTER);
-        gtk_box_pack_start(GTK_BOX(box), createButton,
-                           FALSE, FALSE, 8);
-    }
-    gtk_box_pack_start(GTK_BOX(box), backLink, FALSE, FALSE, 4);
-    gtk_container_add(GTK_CONTAINER(card), box);
+    gtk_widget_set_halign(createButton, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(box), createButton);
+    gtk_widget_set_halign(backLink, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(box), backLink);
+
+    gtk_box_append(GTK_BOX(rounded_card_inner(card)), box);
     gtk_widget_set_halign(card, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(card, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(root), card, TRUE, TRUE, 0);
+    gtk_widget_set_hexpand(root, TRUE);
+    gtk_widget_set_vexpand(root, TRUE);
+    gtk_box_append(GTK_BOX(root), card);
 
     g_signal_connect(createButton, "clicked",
                      G_CALLBACK(create_account_clicked), state);
@@ -541,7 +544,7 @@ GtkWidget *signup_view(AppContext *state)
                      G_CALLBACK(back_to_login_clicked), state);
     g_signal_connect(state->signupUsername, "activate",
                      G_CALLBACK(create_account_clicked), state);
-    g_signal_connect(state->signupEmail,    "activate",
+    g_signal_connect(state->signupEmail, "activate",
                      G_CALLBACK(create_account_clicked), state);
     g_signal_connect(state->signupPassword, "activate",
                      G_CALLBACK(create_account_clicked), state);
@@ -556,34 +559,30 @@ GtkWidget *login_view(AppContext *state)
 {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget *card = rounded_card(520);
-    GtkWidget *cardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    GtkWidget *cardBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     GtkWidget *title = gtk_label_new(NULL);
     GtkWidget *loginBtn = gtk_button_new_with_label("Sign In");
-    GtkWidget *signupLink = gtk_link_button_new_with_label(
-        "", "Don't have an account? Sign Up");
+    GtkWidget *signupLink = gtk_button_new_with_label(
+        "Don't have an account? Sign Up");
     GtkSizeGroup *authFields = gtk_size_group_new(
         GTK_SIZE_GROUP_HORIZONTAL);
-    gtk_container_set_border_width(GTK_CONTAINER(cardBox), 32);
-    gtk_box_set_spacing(GTK_BOX(cardBox), 14);
-    gtk_box_pack_start(GTK_BOX(cardBox), make_auth_hero(),
-                       FALSE, FALSE, 4);
+
+    gtk_widget_add_css_class(signupLink, "flat");
+    gtk_box_append(GTK_BOX(cardBox), make_auth_hero());
     gtk_label_set_markup(GTK_LABEL(title),
         "<span size='x-large' weight='bold'>Welcome to PARKY</span>");
     gtk_label_set_xalign(GTK_LABEL(title), 0.5);
-    gtk_label_set_yalign(GTK_LABEL(title), 0.5);
-    gtk_box_pack_start(GTK_BOX(cardBox), title, FALSE, FALSE, 8);
-    gtk_box_pack_start(GTK_BOX(cardBox),
-                       make_auth_row("mail-unread-symbolic",
-                                     "Email",
-                                     &state->loginEmail,
-                                     authFields),
-                       FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(cardBox),
-                       make_auth_row("dialog-password-symbolic",
-                                     "Password",
-                                     &state->loginPassword,
-                                     authFields),
-                       FALSE, FALSE, 0);
+    gtk_box_append(GTK_BOX(cardBox), title);
+    gtk_box_append(GTK_BOX(cardBox),
+                   make_auth_row("mail-unread-symbolic",
+                                 "Email",
+                                 &state->loginEmail,
+                                 authFields));
+    gtk_box_append(GTK_BOX(cardBox),
+                   make_auth_row("dialog-password-symbolic",
+                                 "Password",
+                                 &state->loginPassword,
+                                 authFields));
     gtk_widget_set_size_request(card, 520, -1);
     gtk_widget_set_size_request(state->loginEmail, 300, 38);
     gtk_widget_set_size_request(state->loginPassword, 300, 38);
@@ -591,20 +590,24 @@ GtkWidget *login_view(AppContext *state)
     gtk_widget_set_size_request(loginBtn, 180, 40);
     style_button_colors(loginBtn, "#1B2A4A", "#2B4478", "#FFFFFF");
     gtk_widget_set_halign(loginBtn, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(cardBox), loginBtn, FALSE, FALSE, 8);
-    gtk_box_pack_start(GTK_BOX(cardBox), signupLink, FALSE, FALSE, 4);
-    gtk_container_add(GTK_CONTAINER(card), cardBox);
+    gtk_box_append(GTK_BOX(cardBox), loginBtn);
+    gtk_widget_set_halign(signupLink, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(cardBox), signupLink);
+
+    gtk_box_append(GTK_BOX(rounded_card_inner(card)), cardBox);
     gtk_widget_set_halign(card, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(card, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(root), card, TRUE, TRUE, 0);
+    gtk_widget_set_hexpand(root, TRUE);
+    gtk_widget_set_vexpand(root, TRUE);
+    gtk_box_append(GTK_BOX(root), card);
+
     g_signal_connect(loginBtn, "clicked", G_CALLBACK(login_clicked), state);
     g_signal_connect(signupLink, "clicked",
                      G_CALLBACK(open_signup_clicked), state);
-    g_signal_connect(state->loginEmail,    "activate",
+    g_signal_connect(state->loginEmail, "activate",
                      G_CALLBACK(login_clicked), state);
     g_signal_connect(state->loginPassword, "activate",
                      G_CALLBACK(login_clicked), state);
     gtk_widget_grab_focus(loginBtn);
     return root;
 }
-
